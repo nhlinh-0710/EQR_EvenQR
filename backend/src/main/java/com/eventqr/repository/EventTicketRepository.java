@@ -2,19 +2,30 @@ package com.eventqr.repository;
 
 import com.eventqr.model.EventTicket;
 import org.springframework.data.jpa.repository.JpaRepository;
-import java.util.List;
+import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+
+@Repository
 public interface EventTicketRepository extends JpaRepository<EventTicket, Long> {
 
-    boolean existsByEventIdAndUserId(Long eventId, Long userId);  // 🔥 Long, Long
+    boolean existsByEventIdAndUserId(Long eventId, Long userId);
 
-    List<EventTicket> findByUserId(Long userId);                  // 🔥 Long
-    
-    List<EventTicket> findByEventId(Long eventId);                 // Tìm tickets theo eventId
+    boolean existsByEventIdAndUserIdAndCancelledFalse(Long eventId, Long userId);
 
-        /**
-     * Xoá tất cả vé của một event
-     */
+    Optional<EventTicket> findByEventIdAndUserId(Long eventId, Long userId);
+
+    List<EventTicket> findByUserId(Long userId);
+
+    List<EventTicket> findByEventId(Long eventId);
+
+    List<EventTicket> findByEventIdIn(Collection<Long> eventIds);
+
+    long countByEventIdAndCancelledFalse(Long eventId);
+
+    long countByCancelledFalse();
+
     void deleteByEventId(Long eventId);
-
 }

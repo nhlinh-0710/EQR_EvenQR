@@ -1,388 +1,228 @@
-// ======================================
-// 🔔 NOTIFICATION MANAGEMENT (CHUNG CHO USER VÀ ADMIN)
-// ======================================
-
-let allNotifications = [];
-let unreadCount = 0;
-
 /**
- * Khởi tạo notification system
+ * EventQR Unified Notification Center (User & Organizer)
  */
-function initNotifications() {
-    const user = JSON.parse(localStorage.getItem('currentUser'));
-    if (!user) {
-        console.warn('⚠️ Chưa đăng nhập, không thể load notifications');
-        return;
-    }
+(function (global) {
+    'use strict';
 
-    console.log('🔔 Khởi tạo notifications cho user:', user.user_id, 'role:', user.role);
+    if (global.__eqrNotificationsLoaded) return;
+    global.__eqrNotificationsLoaded = true;
 
-    // Load notifications từ API
-    loadNotifications(user.user_id);
-    
-    // Cập nhật badge
-    updateNotificationBadge(user.user_id);
-    
-    // Khởi tạo WebSocket dựa trên role
-    if (user.role === 'organizer' || user.role === 'manage') {
-        // Organizer: kết nối để nhận thông báo feedback
-        if (typeof initOrganizerWebSocket === 'function') {
-            console.log('🔌 Khởi tạo WebSocket cho organizer...');
-            setTimeout(() => {
-                initOrganizerWebSocket();
-            }, 1000);
-        }
-    } else {
-        // User: kết nối để nhận thông báo reply từ organizer
-        if (typeof initUserWebSocket === 'function') {
-            console.log('🔌 Khởi tạo WebSocket cho user...');
-            setTimeout(() => {
-                initUserWebSocket();
-            }, 1000);
-        }
-    }
-}
+    let allNotifications = [];
 
-/**
- * Load notifications từ API
- */
-async function loadNotifications(userId) {
-    if (!userId) {
-        console.warn('⚠️ Không có userId để load notifications');
-        return;
-    }
-    
-    try {
-        console.log('🔍 Đang load notifications cho user:', userId);
-        const response = await fetch(`http://localhost:8080/api/notifications/user/${userId}`);
-        
-        if (!response.ok) {
-            const errorText = await response.text();
-            console.error('❌ HTTP Error:', response.status, errorText);
-            throw new Error(`HTTP ${response.status}: ${errorText}`);
-        }
-        
-        allNotifications = await response.json();
-        console.log('📋 Loaded notifications:', allNotifications);
-        console.log('📊 Tổng số notifications:', allNotifications ? allNotifications.length : 0);
-        
-        // Render notifications
-        renderNotifications();
-        
-        // Cập nhật badge
-        updateNotificationBadge(userId);
-        
-    } catch (error) {
-        console.error('❌ Lỗi load notifications:', error);
-        const list = document.getElementById('notificationList');
-        if (list) {
-            list.innerHTML = `<div class="notification-empty">Không thể tải thông báo: ${error.message}</div>`;
-        }
-    }
-}
-
-/**
- * Render notifications vào panel
- */
-function renderNotifications() {
-    const list = document.getElementById('notificationList');
-    if (!list) return;
-
-    if (allNotifications.length === 0) {
-        list.innerHTML = '<div class="notification-empty">Chưa có thông báo nào</div>';
-        return;
-    }
-
-    // Sắp xếp: unread trước, mới nhất trước
-    const sorted = [...allNotifications].sort((a, b) => {
-        const aUnread = a.status === 'unread' ? 1 : 0;
-        const bUnread = b.status === 'unread' ? 1 : 0;
-        if (aUnread !== bUnread) return bUnread - aUnread;
-        
-        const aTime = new Date(a.createdAt || 0).getTime();
-        const bTime = new Date(b.createdAt || 0).getTime();
-        return bTime - aTime;
-    });
-
-    list.innerHTML = sorted.map(notif => {
-        const isUnread = notif.status === 'unread';
-        const timeAgo = formatTimeAgo(notif.createdAt);
-        
-        // Xác định type từ title/message nếu không có field type
-        let type = notif.type;
-        if (!type) {
-            const title = (notif.title || '').toLowerCase();
-            const message = (notif.message || '').toLowerCase();
-            if (title.includes('đánh giá') || message.includes('đánh giá')) {
-                type = 'feedback';
-            } else if (title.includes('phản hồi') || message.includes('phản hồi') || message.includes('trả lời')) {
-                type = 'feedback_reply';
-            } else if (title.includes('đăng ký') || message.includes('đăng ký')) {
-                type = 'registration';
-            }
-        }
-        
-        // Icon khác nhau tùy loại notification
-        let icon = 'fa-bell';
-        if (type === 'feedback') icon = 'fa-star';
-        if (type === 'feedback_reply') icon = 'fa-reply';
-        if (type === 'registration') icon = 'fa-user-plus';
-        
-        return `
-            <div class="notification-item ${isUnread ? 'unread' : ''}" 
-                 onclick="handleNotificationClick(${notif.notificationId}, ${notif.userId})">
-                <div class="notification-item-icon">
-                    <i class="fas ${icon}"></i>
-                </div>
-                <div class="notification-item-content">
-                    <div class="notification-item-title">${escapeHtml(notif.title || 'Thông báo')}</div>
-                    <div class="notification-item-message">${escapeHtml(notif.message || '')}</div>
-                    <div class="notification-item-time">${timeAgo}</div>
-                </div>
-            </div>
-        `;
-    }).join('');
-}
-
-/**
- * Toggle notification panel
- */
-window.toggleNotificationPanel = function() {
-    const panel = document.getElementById('notificationPanel');
-    if (!panel) return;
-
-    panel.classList.toggle('active');
-    
-    // Load notifications nếu panel được mở lần đầu
-    if (panel.classList.contains('active') && allNotifications.length === 0) {
-        const user = JSON.parse(localStorage.getItem('currentUser'));
-        if (user) {
-            loadNotifications(user.user_id);
-        }
-    }
-};
-
-/**
- * Đóng notification panel khi click bên ngoài
- */
-document.addEventListener('click', function(event) {
-    const panel = document.getElementById('notificationPanel');
-    const btn = document.getElementById('notificationBtn');
-    
-    if (panel && btn && !panel.contains(event.target) && !btn.contains(event.target)) {
-        panel.classList.remove('active');
-    }
-});
-
-/**
- * Xử lý khi click vào notification
- */
-window.handleNotificationClick = async function(notificationId, userId) {
-    // Đánh dấu đã đọc
-    try {
-        const response = await fetch(
-            `http://localhost:8080/api/notifications/${notificationId}/read?userId=${userId}`,
-            { method: 'PUT' }
-        );
-        
-        if (response.ok) {
-            // Cập nhật local state
-            const notif = allNotifications.find(n => n.notificationId === notificationId);
-            if (notif) {
-                notif.status = 'read';
-            }
-            
-            // Re-render
-            renderNotifications();
-            
-            // Cập nhật badge
-            updateNotificationBadge(userId);
-            
-            // Nếu là notification về feedback reply, có thể điều hướng tới trang feedback
-            const notification = allNotifications.find(n => n.notificationId === notificationId);
-            if (notification && notification.type === 'feedback_reply') {
-                // Có thể thêm logic điều hướng ở đây
-                // window.location.href = 'feedback.html';
-            }
-        }
-    } catch (error) {
-        console.error('❌ Lỗi đánh dấu đã đọc:', error);
-    }
-};
-
-/**
- * Đánh dấu tất cả đã đọc
- */
-window.markAllNotificationsAsRead = async function() {
-    const user = JSON.parse(localStorage.getItem('currentUser'));
-    if (!user) return;
-
-    const unreadNotifications = allNotifications.filter(n => n.status === 'unread');
-    
-    // Đánh dấu từng cái một
-    for (const notif of unreadNotifications) {
+    function getUserId() {
+        if (global.EventQRApi) return global.EventQRApi.getUserId();
         try {
-            await fetch(
-                `http://localhost:8080/api/notifications/${notif.notificationId}/read?userId=${user.user_id}`,
-                { method: 'PUT' }
-            );
-            notif.status = 'read';
-        } catch (error) {
-            console.error('❌ Lỗi đánh dấu đã đọc:', error);
+            const u = JSON.parse(localStorage.getItem('currentUser'));
+            return u ? (u.user_id ?? u.id ?? null) : null;
+        } catch (_) {
+            return null;
         }
     }
-    
-    // Re-render
-    renderNotifications();
-    
-    // Cập nhật badge
-    updateNotificationBadge(user.user_id);
-};
 
-/**
- * Cập nhật notification badge
- */
-async function updateNotificationBadge(userId) {
-    if (!userId) {
-        console.warn('⚠️ Không có userId để cập nhật badge');
-        return;
+    function escapeHtml(text) {
+        if (global.EventQRApi) return global.EventQRApi.escapeHtml(text);
+        const div = document.createElement('div');
+        div.textContent = text ?? '';
+        return div.innerHTML;
     }
-    
-    try {
-        console.log('🔍 Đang cập nhật badge cho user:', userId);
-        const response = await fetch(`http://localhost:8080/api/notifications/user/${userId}/count`);
-        
-        if (!response.ok) {
-            console.error('❌ HTTP Error khi cập nhật badge:', response.status);
+
+    function formatTimeAgo(dateString) {
+        if (!dateString) return '';
+        const date = new Date(dateString);
+        if (isNaN(date.getTime())) return '';
+        const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
+        if (diffSec < 60) return 'Vừa xong';
+        const diffMin = Math.floor(diffSec / 60);
+        if (diffMin < 60) return `${diffMin} phút trước`;
+        const diffHr = Math.floor(diffMin / 60);
+        if (diffHr < 24) return `${diffHr} giờ trước`;
+        const diffDay = Math.floor(diffHr / 24);
+        if (diffDay < 7) return `${diffDay} ngày trước`;
+        return date.toLocaleDateString('vi-VN');
+    }
+
+    async function apiFetch(path, method = 'GET') {
+        if (global.EventQRApi) {
+            return global.EventQRApi.request(path, { method });
+        }
+        const res = await fetch(`http://localhost:8080/api${path}`, { method });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+    }
+
+    async function loadNotifications(userId) {
+        const uid = userId || getUserId();
+        if (!uid) return;
+        try {
+            const list = await apiFetch(`/notifications/user/${uid}`);
+            allNotifications = Array.isArray(list) ? list : [];
+            renderNotifications();
+            renderBadgeCount(allNotifications.filter((n) => n.status === 'unread').length);
+        } catch (err) {
+            const listEl = document.getElementById('notificationList');
+            if (listEl) {
+                listEl.innerHTML = '<div class="notification-empty">Không thể tải thông báo</div>';
+            }
+        }
+    }
+
+    async function updateNotificationBadge(userId) {
+        const uid = userId || getUserId();
+        if (!uid) return;
+        try {
+            const data = await apiFetch(`/notifications/user/${uid}/count`);
+            renderBadgeCount(data && typeof data.count === 'number' ? data.count : 0);
+        } catch (_) {
+            // Silent fail when offline
+        }
+    }
+
+    function renderBadgeCount(count) {
+        const badge = document.getElementById('notification-badge');
+        if (!badge) return;
+        if (count > 0) {
+            badge.textContent = count > 99 ? '99+' : String(count);
+            badge.style.display = 'inline-flex';
+        } else {
+            badge.textContent = '0';
+            badge.style.display = 'none';
+        }
+    }
+
+    function renderNotifications() {
+        const listEl = document.getElementById('notificationList');
+        if (!listEl) return;
+
+        if (!allNotifications.length) {
+            listEl.innerHTML = '<div class="notification-empty">Chưa có thông báo nào</div>';
             return;
         }
-        
-        const data = await response.json();
-        unreadCount = data.count || 0;
-        console.log('📊 Số notification chưa đọc:', unreadCount);
-        
-        const badge = document.getElementById('notification-badge');
-        if (badge) {
-            if (unreadCount > 0) {
-                badge.textContent = unreadCount > 99 ? '99+' : unreadCount;
-                badge.style.display = 'flex';
-                console.log('✅ Badge đã cập nhật:', badge.textContent);
-            } else {
-                badge.textContent = '';
-                badge.style.display = 'none';
-                console.log('✅ Không có notification chưa đọc');
-            }
-        } else {
-            console.warn('⚠️ Không tìm thấy element #notification-badge');
-        }
-    } catch (error) {
-        console.error('❌ Lỗi cập nhật badge:', error);
+
+        const sorted = [...allNotifications].sort((a, b) => {
+            const aUnread = a.status === 'unread' ? 1 : 0;
+            const bUnread = b.status === 'unread' ? 1 : 0;
+            if (aUnread !== bUnread) return bUnread - aUnread;
+            return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+        });
+
+        listEl.innerHTML = sorted
+            .map((notif) => {
+                const isUnread = notif.status === 'unread';
+                return `
+                <div class="notification-item ${isUnread ? 'unread' : ''}"
+                     data-notif-id="${notif.notificationId}"
+                     onclick="handleNotificationClick(${notif.notificationId}, ${notif.userId})">
+                    <div class="notification-item-icon">
+                        <i class="fas fa-bell"></i>
+                    </div>
+                    <div class="notification-item-content">
+                        <div class="notification-item-title">${escapeHtml(notif.title || 'Thông báo')}</div>
+                        <div class="notification-item-message">${escapeHtml(notif.message || '')}</div>
+                        <div class="notification-item-time">${formatTimeAgo(notif.createdAt)}</div>
+                    </div>
+                </div>`;
+            })
+            .join('');
     }
-}
 
-/**
- * Xem tất cả notifications
- */
-window.viewAllNotifications = function() {
-    // Có thể mở trang notifications riêng hoặc scroll trong panel
-    console.log('Xem tất cả notifications');
-    // TODO: Implement nếu cần
-};
-
-/**
- * Format time ago
- */
-function formatTimeAgo(dateString) {
-    if (!dateString) return '';
-    
-    const now = new Date();
-    const date = new Date(dateString);
-    const diffMs = now - date;
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMs / 3600000);
-    const diffDays = Math.floor(diffMs / 86400000);
-    
-    if (diffMins < 1) return 'Vừa xong';
-    if (diffMins < 60) return `${diffMins} phút trước`;
-    if (diffHours < 24) return `${diffHours} giờ trước`;
-    if (diffDays < 7) return `${diffDays} ngày trước`;
-    
-    return date.toLocaleDateString('vi-VN');
-}
-
-/**
- * Escape HTML
- */
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
-
-/**
- * Thêm notification mới vào list (khi nhận từ WebSocket)
- */
-function addNotificationToList(notification) {
-    console.log('📨 Nhận notification mới từ WebSocket:', notification);
-    
-    // Kiểm tra xem notification đã tồn tại chưa
-    const exists = allNotifications.some(n => 
-        n.notificationId === notification.notificationId
-    );
-    
-    if (!exists) {
-        // Thêm vào đầu list
-        allNotifications.unshift(notification);
-        console.log('✅ Đã thêm notification vào list. Tổng số:', allNotifications.length);
-        
-        // Re-render nếu panel đang mở
-        const panel = document.getElementById('notificationPanel');
-        if (panel && panel.classList.contains('active')) {
+    async function handleNotificationClick(notificationId, userId) {
+        const uid = userId || getUserId();
+        if (!uid || !notificationId) return;
+        try {
+            await apiFetch(`/notifications/${notificationId}/read?userId=${uid}`, 'PUT');
+            const target = allNotifications.find((n) => n.notificationId === notificationId);
+            if (target) target.status = 'read';
             renderNotifications();
+            renderBadgeCount(allNotifications.filter((n) => n.status === 'unread').length);
+        } catch (_) {
+            // Ignore transient error
         }
-        
-        // Cập nhật badge
-        const user = JSON.parse(localStorage.getItem('currentUser'));
-        if (user) {
-            updateNotificationBadge(user.user_id);
-        }
-    } else {
-        console.log('⚠️ Notification đã tồn tại, bỏ qua');
     }
-}
 
-// Override showNotificationToast từ websocket.js để thêm vào list
-if (typeof window.showNotificationToast !== 'undefined') {
-    const originalShowToast = window.showNotificationToast;
-    window.showNotificationToast = function(notification) {
-        // Gọi hàm gốc để hiển thị toast
-        originalShowToast(notification);
-        
-        // Thêm vào notification list
-        addNotificationToList(notification);
-    };
-}
+    async function markAllNotificationsAsRead() {
+        const uid = getUserId();
+        if (!uid) return;
+        try {
+            await apiFetch(`/notifications/user/${uid}/read-all`, 'PUT');
+            allNotifications.forEach((n) => {
+                n.status = 'read';
+            });
+            renderNotifications();
+            renderBadgeCount(0);
+        } catch (_) {
+            // Fallback for older endpoints
+            const unread = allNotifications.filter((n) => n.status === 'unread');
+            await Promise.all(
+                unread.map((n) => apiFetch(`/notifications/${n.notificationId}/read?userId=${uid}`, 'PUT').catch(() => null))
+            );
+            allNotifications.forEach((n) => {
+                n.status = 'read';
+            });
+            renderNotifications();
+            renderBadgeCount(0);
+        }
+    }
 
-// Khởi tạo khi DOM ready
-document.addEventListener('DOMContentLoaded', function() {
-    console.log('🔔 Initializing notifications system...');
-    // Đợi một chút để đảm bảo các script khác đã load
-    setTimeout(function() {
-        initNotifications();
-        
-        // Debug: Kiểm tra xem các hàm có tồn tại không
-        console.log('🔍 Debug - Functions available:');
-        console.log('  - initNotifications:', typeof initNotifications);
-        console.log('  - initUserWebSocket:', typeof initUserWebSocket);
-        console.log('  - initOrganizerWebSocket:', typeof initOrganizerWebSocket);
-        console.log('  - addNotificationToList:', typeof addNotificationToList);
-        console.log('  - updateNotificationBadge:', typeof updateNotificationBadge);
-    }, 500);
-});
+    function toggleNotificationPanel() {
+        const panel = document.getElementById('notificationPanel');
+        if (!panel) return;
+        const isOpening = !panel.classList.contains('active') && !panel.classList.contains('show');
+        panel.classList.toggle('active', isOpening);
+        panel.classList.toggle('show', isOpening);
+        if (isOpening) {
+            loadNotifications();
+        }
+    }
 
-// Export để có thể gọi từ nơi khác
-window.initNotifications = initNotifications;
-window.loadNotifications = loadNotifications;
-window.addNotificationToList = addNotificationToList;
-window.updateNotificationBadge = updateNotificationBadge;
+    function viewAllNotifications() {
+        loadNotifications();
+    }
 
+    function pushRealtimeNotification(notificationData) {
+        if (!notificationData) return;
+        const exists = allNotifications.some(
+            (n) => n.notificationId && n.notificationId === notificationData.notificationId
+        );
+        if (!exists) {
+            allNotifications.unshift({
+                notificationId: notificationData.notificationId || Date.now(),
+                userId: notificationData.userId || getUserId(),
+                eventId: notificationData.eventId || null,
+                title: notificationData.title || 'Thông báo mới',
+                message: notificationData.message || '',
+                status: 'unread',
+                createdAt: notificationData.createdAt || new Date().toISOString()
+            });
+            renderNotifications();
+            renderBadgeCount(allNotifications.filter((n) => n.status === 'unread').length);
+        } else {
+            updateNotificationBadge();
+        }
+    }
+
+    document.addEventListener('click', (e) => {
+        const panel = document.getElementById('notificationPanel');
+        const btn = document.getElementById('notificationBtn');
+        if (panel && (panel.classList.contains('active') || panel.classList.contains('show'))) {
+            if (!panel.contains(e.target) && (!btn || !btn.contains(e.target))) {
+                panel.classList.remove('active', 'show');
+            }
+        }
+    });
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const uid = getUserId();
+        if (uid && document.getElementById('notification-badge')) {
+            loadNotifications(uid);
+        }
+    });
+
+    global.initNotifications = () => loadNotifications();
+    global.loadNotifications = loadNotifications;
+    global.updateNotificationBadge = updateNotificationBadge;
+    global.toggleNotificationPanel = toggleNotificationPanel;
+    global.handleNotificationClick = handleNotificationClick;
+    global.markAllNotificationsAsRead = markAllNotificationsAsRead;
+    global.viewAllNotifications = viewAllNotifications;
+    global.addNotificationToPanel = pushRealtimeNotification;
+})(typeof window !== 'undefined' ? window : globalThis);

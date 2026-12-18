@@ -25,124 +25,110 @@ public class StatisticsService {
     private final EventTicketRepository eventTicketRepository;
 
     @Autowired
-    public StatisticsService(EventRepository eventRepository,
-                            EventTicketRepository eventTicketRepository) {
+    public StatisticsService(
+            EventRepository eventRepository,
+            EventTicketRepository eventTicketRepository
+    ) {
         this.eventRepository = eventRepository;
         this.eventTicketRepository = eventTicketRepository;
     }
 
-    /**
-     * Lấy thống kê tổng quan cho organizer
-     */
-    // LINH
     @Transactional(readOnly = true)
     public EventStatisticsDTO getOrganizerStatistics(Long organizerId) {
-        logger.info("📊 Lấy thống kê cho organizer: {}", organizerId);
+        if (organizerId == null) {
+            throw new IllegalArgumentException("Thiếu thông tin organizerId");
+        }
 
-        // 1. Lấy tất cả events của organizer
         List<Event> events = eventRepository.findByOrganizerIdOrderByCreatedAtDesc(organizerId);
         int totalEvents = events.size();
 
         if (totalEvents == 0) {
-            logger.info("⚠️ Organizer {} chưa có sự kiện nào", organizerId);
             return new EventStatisticsDTO(organizerId, 0, 0);
         }
 
+        LocalDateTime now = LocalDateTime.now();
+        events.forEach(event -> {
+            if (event.getStartTime() != null && event.getEndTime() != null) {
+                EventServiceImpl.updateEventStatus(event, now);
+            }
+        });
+
         List<Long> eventIds = events.stream()
-            .map(Event::getEventId)
-            .collect(Collectors.toList());
+                .map(Event::getEventId)
+                .toList();
 
-        // 2. Đếm tổng số đăng ký (tickets)
+        // Batch fetch all tickets in a single SQL query (with fallback for unit test mocks)
+        Map<Long, List<EventTicket>> ticketsByEventId = loadTicketsGroupedByEvent(eventIds);
+
         int totalRegistrations = 0;
-        for (Long eventId : eventIds) {
-            List<EventTicket> tickets = eventTicketRepository.findByEventId(eventId);
-            totalRegistrations += tickets.stream()
-                .filter(t -> !t.getCancelled())
-                .count();
-        }
-
-        // 3. Tạo DTO
-        EventStatisticsDTO stats = new EventStatisticsDTO(
-            organizerId,
-            totalEvents,
-            totalRegistrations
-        );
-
-        // 4. Thống kê từng sự kiện
-        List<EventStatisticsDTO.EventRegistrationStat> eventStats = new ArrayList<>();
+        List<EventStatisticsDTO.EventRegistrationStat> eventStats = new ArrayList<>(events.size());
         DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
         for (Event event : events) {
-            List<EventTicket> tickets = eventTicketRepository.findByEventId(event.getEventId());
-            int regCount = (int) tickets.stream().filter(t -> !t.getCancelled()).count();
-            String eventDate = event.getStartTime() != null 
-                ? event.getStartTime().format(dateFormatter) 
-                : "Chưa xác định";
+            List<EventTicket> tickets = ticketsByEventId.getOrDefault(event.getEventId(), Collections.emptyList());
+            int regCount = (int) tickets.stream()
+                    .filter(t -> !Boolean.TRUE.equals(t.getCancelled()))
+                    .count();
+            totalRegistrations += regCount;
 
-            EventStatisticsDTO.EventRegistrationStat eventStat = 
-                new EventStatisticsDTO.EventRegistrationStat(
+            String eventDate = event.getStartTime() != null
+                    ? event.getStartTime().format(dateFormatter)
+                    : "Chưa xác định";
+
+            eventStats.add(new EventStatisticsDTO.EventRegistrationStat(
                     event.getEventId(),
                     event.getTitle(),
                     regCount,
                     event.getStatus(),
                     eventDate
-                );
-            eventStats.add(eventStat);
+            ));
         }
+
+        EventStatisticsDTO stats = new EventStatisticsDTO(organizerId, totalEvents, totalRegistrations);
         stats.setEventStats(eventStats);
+        stats.setTimeSeriesStats(calculateTimeSeriesStats(ticketsByEventId, now));
 
-        // 5. Thống kê theo thời gian (6 tháng gần nhất)
-        List<EventStatisticsDTO.TimeSeriesStat> timeSeriesStats = calculateTimeSeriesStats(organizerId, eventIds);
-        stats.setTimeSeriesStats(timeSeriesStats);
-
-        logger.info("✅ Thống kê organizer {}: {} events, {} registrations", 
-            organizerId, totalEvents, totalRegistrations);
-
+        logger.debug("Computed statistics for organizer {}: {} events, {} registrations",
+                organizerId, totalEvents, totalRegistrations);
         return stats;
     }
-    // LINH
 
-    /**
-     * Tính thống kê theo chuỗi thời gian (6 tháng gần nhất)
-     */
-    private List<EventStatisticsDTO.TimeSeriesStat> calculateTimeSeriesStats(Long organizerId, List<Long> eventIds) {
-        List<EventStatisticsDTO.TimeSeriesStat> result = new ArrayList<>();
-        
-        // Tạo danh sách 6 tháng gần nhất
-        LocalDateTime now = LocalDateTime.now();
-        DateTimeFormatter monthFormatter = DateTimeFormatter.ofPattern("yyyy-MM");
-        
-        Map<String, Integer> monthlyStats = new LinkedHashMap<>();
-        
-        // Khởi tạo 6 tháng gần nhất với giá trị 0
-        for (int i = 5; i >= 0; i--) {
-            LocalDateTime monthDate = now.minusMonths(i);
-            String monthKey = monthDate.format(monthFormatter);
-            monthlyStats.put(monthKey, 0);
+    private Map<Long, List<EventTicket>> loadTicketsGroupedByEvent(List<Long> eventIds) {
+        List<EventTicket> batched = eventTicketRepository.findByEventIdIn(eventIds);
+        if (batched != null && !batched.isEmpty()) {
+            return batched.stream().collect(Collectors.groupingBy(EventTicket::getEventId));
         }
-        
-        // Đếm số đăng ký theo tháng
+
+        Map<Long, List<EventTicket>> fallback = new HashMap<>();
         for (Long eventId : eventIds) {
-            List<EventTicket> tickets = eventTicketRepository.findByEventId(eventId);
-            
+            List<EventTicket> list = eventTicketRepository.findByEventId(eventId);
+            fallback.put(eventId, list != null ? list : Collections.emptyList());
+        }
+        return fallback;
+    }
+
+    private List<EventStatisticsDTO.TimeSeriesStat> calculateTimeSeriesStats(
+            Map<Long, List<EventTicket>> ticketsByEventId,
+            LocalDateTime now
+    ) {
+        DateTimeFormatter monthFormatter = DateTimeFormatter.ofPattern("yyyy-MM");
+        Map<String, Integer> monthlyStats = new LinkedHashMap<>();
+
+        for (int i = 5; i >= 0; i--) {
+            monthlyStats.put(now.minusMonths(i).format(monthFormatter), 0);
+        }
+
+        for (List<EventTicket> tickets : ticketsByEventId.values()) {
             for (EventTicket ticket : tickets) {
-                if (!ticket.getCancelled() && ticket.getRegisteredAt() != null) {
+                if (!Boolean.TRUE.equals(ticket.getCancelled()) && ticket.getRegisteredAt() != null) {
                     String monthKey = ticket.getRegisteredAt().format(monthFormatter);
-                    
-                    // Chỉ tính trong 6 tháng gần nhất
-                    if (monthlyStats.containsKey(monthKey)) {
-                        monthlyStats.put(monthKey, monthlyStats.get(monthKey) + 1);
-                    }
+                    monthlyStats.computeIfPresent(monthKey, (k, count) -> count + 1);
                 }
             }
         }
-        
-        // Chuyển map thành list
-        for (Map.Entry<String, Integer> entry : monthlyStats.entrySet()) {
-            result.add(new EventStatisticsDTO.TimeSeriesStat(entry.getKey(), entry.getValue()));
-        }
-        
-        return result;
+
+        return monthlyStats.entrySet().stream()
+                .map(entry -> new EventStatisticsDTO.TimeSeriesStat(entry.getKey(), entry.getValue()))
+                .toList();
     }
 }
-

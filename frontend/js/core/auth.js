@@ -1,154 +1,169 @@
-// Authentication utilities for all pages
-
-// LINH
 /**
- * Check if user is authenticated
- * If not, redirect to home page
- * @param {string} requiredRole - Optional: 'organizer' or 'user' to check specific role
+ * EventQR Authentication & App Shell Hydration
  */
-function checkAuth(requiredRole = null) {
-    const currentUser = localStorage.getItem('currentUser');
-    
-    if (!currentUser) {
-        // User not logged in - redirect to home page
-        redirectToHome();
-        return null;
+function getCurrentUser() {
+    if (window.EventQRApi) {
+        return window.EventQRApi.getUser();
     }
-    
+    const raw = localStorage.getItem('currentUser');
+    if (!raw) return null;
     try {
-        const userData = JSON.parse(currentUser);
-        
-        // Check if specific role is required
-        if (requiredRole && userData.role !== requiredRole) {
-            // User doesn't have required role - redirect to their appropriate dashboard
-            redirectToDashboard(userData.role);
-            return null;
-        }
-        
-        return userData;
-    } catch (error) {
-        console.error('Error parsing user data:', error);
-        // Invalid user data - clear and redirect
+        return JSON.parse(raw);
+    } catch (e) {
         localStorage.removeItem('currentUser');
-        redirectToHome();
         return null;
     }
 }
 
-/**
- * Redirect to home page (index.html at root)
- */
 function redirectToHome() {
-    // Get current path
     const currentPath = window.location.pathname;
-    
-    // Calculate path to root index.html
-    if (currentPath.includes('/pages/admin/')) {
-        window.location.href = '../../index.html';
-    } else if (currentPath.includes('/pages/user/')) {
+    if (currentPath.includes('/pages/admin/') || currentPath.includes('/pages/user/')) {
         window.location.href = '../../index.html';
     } else if (currentPath.includes('/pages/')) {
         window.location.href = '../index.html';
     } else if (currentPath.includes('/frontend/')) {
-        // Already in frontend folder
-        const pathParts = currentPath.split('/');
-        const frontendIndex = pathParts.indexOf('frontend');
-        const basePath = pathParts.slice(0, frontendIndex + 1).join('/');
-        window.location.href = basePath + '/index.html';
+        const parts = currentPath.split('/');
+        const idx = parts.indexOf('frontend');
+        window.location.href = parts.slice(0, idx + 1).join('/') + '/index.html';
     } else {
-        // Fallback
-        window.location.href = '/frontend/index.html';
+        window.location.href = 'index.html';
     }
 }
 
-/**
- * Redirect to appropriate dashboard based on role
- * @param {string} role - 'organizer' or 'user'
- */
 function redirectToDashboard(role) {
-    if (role === 'organizer') {
-        // Check current location to calculate path
-        const currentPath = window.location.pathname;
+    const normalized = (role || 'user').toLowerCase();
+    const isOrganizer = normalized === 'organizer' || normalized === 'admin';
+    const currentPath = window.location.pathname;
+
+    if (isOrganizer) {
         if (currentPath.includes('/pages/user/')) {
             window.location.href = '../admin/index.html';
-        } else if (currentPath.includes('/frontend/')) {
-            window.location.href = 'pages/admin/index.html';
+        } else if (currentPath.includes('/pages/admin/')) {
+            window.location.href = 'index.html';
         } else {
-            window.location.href = 'admin/index.html';
+            window.location.href = 'pages/admin/index.html';
         }
     } else {
-        // User role
-        const currentPath = window.location.pathname;
         if (currentPath.includes('/pages/admin/')) {
             window.location.href = '../user/index.html';
-        } else if (currentPath.includes('/frontend/')) {
-            window.location.href = 'pages/user/index.html';
+        } else if (currentPath.includes('/pages/user/')) {
+            window.location.href = 'index.html';
         } else {
-            window.location.href = 'user/index.html';
+            window.location.href = 'pages/user/index.html';
         }
     }
 }
 
-/**
- * Get current user data
- * @returns {Object|null} User data or null if not logged in
- */
-function getCurrentUser() {
-    const currentUser = localStorage.getItem('currentUser');
-    if (!currentUser) return null;
-    
-    try {
-        return JSON.parse(currentUser);
-    } catch (error) {
-        console.error('Error parsing user data:', error);
+function checkAuth(requiredRole = null) {
+    const userData = getCurrentUser();
+    if (!userData) {
+        redirectToHome();
         return null;
     }
+
+    const userRole = (userData.role || 'user').toLowerCase();
+    if (requiredRole) {
+        const req = requiredRole.toLowerCase();
+        const roleMatches =
+            userRole === req ||
+            (req === 'organizer' && userRole === 'admin');
+        if (!roleMatches) {
+            redirectToDashboard(userRole);
+            return null;
+        }
+    }
+
+    return userData;
 }
 
-/**
- * Logout user
- */
 function logout() {
-    localStorage.removeItem('currentUser');
+    if (window.EventQRApi) {
+        window.EventQRApi.clearSession();
+    } else {
+        localStorage.removeItem('currentUser');
+        localStorage.removeItem('eventqr_token');
+    }
     redirectToHome();
 }
 
-/**
- * Backward-compatible logout handler used by inline HTML onclick.
- */
 function handleLogout() {
     logout();
 }
 
-/**
- * Check if user has specific role
- * @param {string} role - 'organizer' or 'user'
- * @returns {boolean}
- */
 function hasRole(role) {
     const userData = getCurrentUser();
-    return userData && userData.role === role;
+    return Boolean(userData && (userData.role || '').toLowerCase() === (role || '').toLowerCase());
 }
 
-/**
- * Initialize auth check on page load
- * Call this at the beginning of each protected page
- * @param {string} requiredRole - Optional: 'organizer' or 'user'
- */
-function initAuth(requiredRole = null) {
-    // Check auth on page load
-    const userData = checkAuth(requiredRole);
-    
-    if (!userData) {
-        // User will be redirected, stop execution
-        return false;
+function hydrateShellUserInfo(userData) {
+    if (!userData) return;
+    const displayName = userData.name || userData.fullName || userData.email || 'Người dùng';
+    const userNameEl = document.getElementById('userName');
+    if (userNameEl) {
+        userNameEl.textContent = displayName;
     }
-    
-    console.log('User authenticated:', userData);
+    const userAvatarEl = document.getElementById('userAvatar');
+    if (userAvatarEl) {
+        userAvatarEl.textContent = displayName.trim().charAt(0).toUpperCase() || 'U';
+    }
+}
+
+function setupShellNavigation() {
+    if (window.__eqrShellInitialized) return;
+    window.__eqrShellInitialized = true;
+
+    const sidebar = document.querySelector('.sidebar');
+    const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+    const sidebarToggle = document.getElementById('sidebarToggle');
+
+    if (mobileMenuBtn && sidebar) {
+        mobileMenuBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            sidebar.classList.toggle('active');
+        });
+    }
+
+    if (sidebarToggle && sidebar) {
+        sidebarToggle.addEventListener('click', () => {
+            sidebar.classList.toggle('collapsed');
+        });
+    }
+
+    document.addEventListener('click', (e) => {
+        if (window.innerWidth <= 992 && sidebar && sidebar.classList.contains('active')) {
+            if (!sidebar.contains(e.target) && (!mobileMenuBtn || !mobileMenuBtn.contains(e.target))) {
+                sidebar.classList.remove('active');
+            }
+        }
+    });
+}
+
+function initAuth(requiredRole = null) {
+    const userData = checkAuth(requiredRole);
+    if (!userData) return false;
+    hydrateShellUserInfo(userData);
+    setupShellNavigation();
     return userData;
 }
 
-// Export for use in other files
+document.addEventListener('DOMContentLoaded', () => {
+    const userData = getCurrentUser();
+    if (userData) {
+        hydrateShellUserInfo(userData);
+    }
+    setupShellNavigation();
+});
+
+if (typeof window !== 'undefined') {
+    window.handleLogout = handleLogout;
+    window.logout = logout;
+    window.initAuth = initAuth;
+    window.checkAuth = checkAuth;
+    window.getCurrentUser = getCurrentUser;
+    window.redirectToHome = redirectToHome;
+    window.redirectToDashboard = redirectToDashboard;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
         checkAuth,
@@ -161,8 +176,3 @@ if (typeof module !== 'undefined' && module.exports) {
         initAuth
     };
 }
-
-if (typeof window !== 'undefined') {
-    window.handleLogout = handleLogout;
-}
-// LINH

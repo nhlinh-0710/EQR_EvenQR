@@ -160,12 +160,13 @@ jobs:
         run: |
           mvn -f backend/pom.xml spring-boot:run -DskipTests &
           sleep 30
-          curl --retry 10 --retry-delay 5 --retry-connrefused http://localhost:8080/api/auth/test
+          curl --retry 10 --retry-delay 5 --retry-connrefused http://localhost:8080/api/auth/health
         env:
           SPRING_DATASOURCE_URL: jdbc:mysql://127.0.0.1:3306/even_qr?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
           SPRING_DATASOURCE_USERNAME: root
           SPRING_DATASOURCE_PASSWORD: root
           SERVER_PORT: 8080
+          SECURITY_ENFORCE_JWT: "false"
 
       - name: Setup Node.js
         uses: actions/setup-node@v4

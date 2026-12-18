@@ -1,554 +1,321 @@
-// ======================================
-// 🎯 GỢI Ý SỰ KIỆN – HOÀN CHỈNH FULL API
-// ======================================
+/**
+ * EventQR User Event Discovery & Registration Controller
+ */
+(function (global) {
+    'use strict';
 
-document.addEventListener("DOMContentLoaded", () => {
+    let events = [];
+    let currentPage = 1;
+    let searchTerm = '';
+    let tabFilter = 'all';
+    let onlyRecent = false;
+    let selectedTicketType = 'REGULAR';
+    let selectedEventId = null;
+    const PAGE_SIZE = 6;
 
-  // Update user name in header
-  const currentUser = JSON.parse(localStorage.getItem('currentUser'));
-  if (currentUser) {
-      const userNameElement = document.getElementById('userName');
-      if (userNameElement) {
-          userNameElement.textContent = currentUser.name || 'Người dùng';
-      }
-  }
+    document.addEventListener('DOMContentLoaded', () => {
+        const userData = initAuth();
+        if (!userData) return;
 
-  // =============================
-  // 1. STATE
-  // =============================
-  let events = [];
-  let currentPage = 1;
-  let searchTerm = "";
-  let tabFilter = "all";
-  let onlyRecent = false;
-  let selectedTicketType = "REGULAR";
-  let selectedEventId = null;
+        const eventGrid = document.getElementById('eventGrid');
+        if (!eventGrid) return;
 
-  const PAGE_SIZE = 6;
-
-  // =============================
-  // 2. DOM
-  // =============================
-  const eventGrid = document.getElementById("eventGrid");
-  const paginationEl = document.querySelector(".pagination");
-  const searchInput = document.querySelector(".search-input");
-  const filterRecentCheckbox = document.getElementById("filterRecent");
-  const tabs = document.querySelectorAll(".tabs .tab");
-  const totalAmountEl = document.getElementById("totalAmount");
-
-  if (!eventGrid) {
-    console.warn("Không tìm thấy #eventGrid – script suggest-events.js đang chạy ở trang khác.");
-    return;
-  }
-
-  // =============================
-  // 3. API LẤY SỰ KIỆN
-  // =============================
-  async function loadEvents() {
-    try {
-      const res = await fetch("http://localhost:8080/api/events");
-      if (!res.ok) {
-        throw new Error("HTTP " + res.status);
-      }
-      const data = await res.json();
-
-      
-      events = data.map(ev => ({
-        id: ev.eventId,                                // dùng eventId từ backend
-        title: ev.title,
-        location: ev.location || "Không rõ",
-        category: ev.category || "Khác",
-        image: ev.imageUrl,
-        startTime: ev.startTime,
-        endTime: ev.endTime,
-        status: ev.status || null,                    
-        price: ev.price || 0,                          
-      }));
-
-      renderEvents();
-    } catch (err) {
-      console.error("Lỗi API /api/events:", err);
-      eventGrid.innerHTML = "<p style='color:red;'>Không thể tải dữ liệu sự kiện.</p>";
-    }
-  }
-
-  // =============================
-  // FORMAT
-  // =============================
-  function formatDateRange(start, end) {
-    if (!start || !end) return "Không rõ thời gian";
-
-    const s = new Date(start);
-    const e = new Date(end);
-
-    if (isNaN(s.getTime()) || isNaN(e.getTime())) {
-      return "Không rõ thời gian";
-    }
-
-    const f = d =>
-      `${d.getHours().toString().padStart(2, "0")}:${d.getMinutes().toString().padStart(2, "0")} ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
-
-    return `${f(s)} → ${f(e)}`;
-  }
-
-  function getEventStatus(ev) {
-    // QUAN TRỌNG: Ưu tiên status từ database (do organizer đã chỉnh)
-    const backendStatus = (ev.status || '').toUpperCase();
-    
-    // Nếu có status từ backend, dùng trực tiếp (tôn trọng lựa chọn của organizer)
-    if (backendStatus) {
-      switch(backendStatus) {
-        case 'DRAFT': return "draft";
-        case 'UPCOMING': return "upcoming";
-        case 'ONGOING': return "ongoing";
-        case 'COMPLETED': return "ended";
-        case 'CANCELLED': return "cancelled";
-        // Fallback cho status cũ
-        case 'PUBLISHED':
-          // Nếu là PUBLISHED cũ, tự động xác định dựa trên thời gian
-          break;
-        default:
-          // Nếu status không hợp lệ, tự động xác định
-          break;
-      }
-    }
-    
-    // Chỉ tự động xác định nếu không có status từ backend hoặc là PUBLISHED cũ
-    const now = new Date();
-    if (ev.startTime && ev.endTime) {
-      const s = new Date(ev.startTime);
-      const e = new Date(ev.endTime);
-
-      if (isNaN(s.getTime()) || isNaN(e.getTime())) {
-        return "unknown";
-      }
-
-      if (e < now) return "ended";
-      if (s > now) return "upcoming";
-      return "ongoing";
-    }
-    
-    return "unknown";
-  }
-
-  function statusLabel(s) {
-    switch(s) {
-      case "draft": return "Bản nháp";
-      case "upcoming": return "Sắp diễn ra";
-      case "ongoing": return "Đang diễn ra";
-      case "ended": return "Đã kết thúc";
-      case "cancelled": return "Đã hủy";
-      default: return "Không xác định";
-    }
-  }
-
-  // =============================
-  // FILTER + PHÂN TRANG
-  // =============================
-  function getFilteredEvents() {
-    let result = [...events];
-
-    // QUAN TRỌNG: Lọc ra các sự kiện "Đã hủy" (CANCELLED) và "Bản nháp" (DRAFT) - không hiển thị cho user
-    result = result.filter(ev => {
-      const status = getEventStatus(ev);
-      return status !== "cancelled" && status !== "draft";
-    });
-
-    if (searchTerm) {
-      const t = searchTerm.toLowerCase();
-      result = result.filter(ev =>
-        (ev.title || "").toLowerCase().includes(t) ||
-        (ev.location || "").toLowerCase().includes(t) ||
-        (ev.category || "").toLowerCase().includes(t)
-      );
-    }
-
-    // Filter theo tab: "Tất cả" hiển thị tất cả (trừ cancelled/draft), các tab khác filter theo status
-    if (tabFilter !== "all") {
-      result = result.filter(ev => getEventStatus(ev) === tabFilter);
-    }
-
-    if (onlyRecent) {
-      const now = new Date();
-      result = result.filter(ev => {
-        const diff = (new Date(ev.startTime) - now) / (1000 * 60 * 60 * 24);
-        return diff >= 0 && diff <= 7;
-      });
-    }
-
-    return result;
-  }
-
-  function renderPagination(total) {
-    if (!paginationEl) return;
-    paginationEl.innerHTML = "";
-    const totalPages = Math.ceil(total / PAGE_SIZE);
-    if (totalPages <= 1) return;
-
-    for (let i = 1; i <= totalPages; i++) {
-      const btn = document.createElement("button");
-      btn.className = "page-btn " + (i === currentPage ? "active" : "");
-      btn.textContent = i;
-
-      btn.addEventListener("click", () => {
-        currentPage = i;
-        renderEvents();
-      });
-
-      paginationEl.appendChild(btn);
-    }
-  }
-
-  // =============================
-  // RENDER
-  // =============================
-  function renderEvents() {
-    const data = getFilteredEvents();
-    eventGrid.innerHTML = "";
-
-    if (!data.length) {
-      eventGrid.innerHTML = "<p class='muted'>Không có sự kiện phù hợp.</p>";
-      if (paginationEl) paginationEl.innerHTML = "";
-      return;
-    }
-
-    renderPagination(data.length);
-
-    const start = (currentPage - 1) * PAGE_SIZE;
-    const items = data.slice(start, start + PAGE_SIZE);
-
-    items.forEach(ev => {
-      const s = getEventStatus(ev);
-
-      // Xử lý imageUrl
-      let finalImageUrl = "/assets/img/default-event.jpg"; // Default fallback
-      if (ev.image) {
-        if (ev.image.startsWith('http://') || ev.image.startsWith('https://')) {
-          // Đã là full URL
-          finalImageUrl = ev.image;
-        } else if (ev.image.startsWith('/')) {
-          // Relative path bắt đầu bằng /, ghép với base URL của backend
-          finalImageUrl = 'http://localhost:8080' + ev.image;
-        } else {
-          // Relative path không có /, ghép với base
-          finalImageUrl = 'http://localhost:8080/images/' + ev.image;
-        }
-      }
-
-      const card = document.createElement("article");
-      card.className = "event-card";
-
-      card.innerHTML = `
-        <div class="event-cover">
-          <img src="${finalImageUrl}" alt="${ev.title}">
-          <span class="event-badge">${statusLabel(s)}</span>
-        </div>
-
-        <div class="event-body">
-          <h3>${ev.title}</h3>
-          <div class="event-meta">
-            <span class="chip"><i class="fa-regular fa-clock"></i> ${formatDateRange(ev.startTime, ev.endTime)}</span>
-            <span class="chip"><i class="fa-solid fa-location-dot"></i> ${ev.location}</span>
-          </div>
-        </div>
-
-        <div class="event-footer">
-          <div class="price">Từ 200.000 ₫</div>
-          <button class="btn primary btn-register">
-            <i class="fa-solid fa-ticket"></i> Đăng ký
-          </button>
-        </div>
-      `;
-
-      card.querySelector(".btn-register").addEventListener("click", () => {
-        openRegisterModal(ev);
-      });
-
-      eventGrid.appendChild(card);
-    });
-  }
-
-  // =============================
-  // MODAL ĐĂNG KÝ
-  // =============================
-  function openRegisterModal(ev) {
-    selectedEventId = ev.id;  // 👈 rất quan trọng
-
-    document.getElementById("modalEventImage").src = ev.image || "/assets/img/default-event.jpg";
-    document.getElementById("modalEventTitle").textContent = ev.title;
-    document.getElementById("modalEventLocation").textContent = ev.location;
-    document.getElementById("modalEventDate").textContent = formatDateRange(ev.startTime, ev.endTime);
-
-    // Nếu muốn auto fill thông tin user, có thể làm như sau:
-    try {
-      const user = JSON.parse(localStorage.getItem("currentUser"));
-      if (user) {
-        if (document.getElementById("fullName")) {
-          document.getElementById("fullName").value = user.name || "";
-        }
-        if (document.getElementById("email")) {
-          document.getElementById("email").value = user.email || "";
-        }
-        if (document.getElementById("phone")) {
-          document.getElementById("phone").value = user.phone || "";
-        }
-      }
-    } catch (e) {
-      console.warn("Không parse được currentUser:", e);
-    }
-
-    document.getElementById("registerModal").style.display = "flex";
-
-    updateTotalAmount();
-  }
-
-  window.closeRegisterModal = () => {
-    const modal = document.getElementById("registerModal");
-    if (!modal) return;
-    modal.style.display = "none";
-
-    // reset view
-    const body = document.getElementById("modalBody");
-    const footer = document.getElementById("modalFooter");
-    const success = document.getElementById("successMessage");
-    if (body) body.style.display = "block";
-    if (footer) footer.style.display = "flex";
-    if (success) success.style.display = "none";
-  };
-
-  // =============================
-  // TICKET SELECT
-  // =============================
-  window.selectTicket = function (el, type) {
-    document.querySelectorAll(".ticket-option").forEach(x => x.classList.remove("selected"));
-    el.classList.add("selected");
-    selectedTicketType = type;
-    updateTotalAmount();
-  };
-
-  window.changeQty = function (btn, delta) {
-    const input = btn.parentElement.querySelector(".qty-input");
-    let val = parseInt(input.value || "0") + delta;
-    if (val < 0) val = 0;
-    if (val > 10) val = 10;
-    input.value = val;
-    updateTotalAmount();
-  };
-
-  function updateTotalAmount() {
-  const qtyInput = document.querySelector(".ticket-option.selected .qty-input");
-
-  if (!qtyInput) {
-    totalAmountEl.textContent = "0 ₫";
-    return;
-  }
-
-  const qty = parseInt(qtyInput.value || "1");
-
-  // Giá vé cố định
-  let price = 0;
-
-  // Chuyển sang chữ thường để so sánh
-  const ticketType = (selectedTicketType || "").toLowerCase();
-  
-  if (ticketType === "vip") {
-    price = 500000; // VIP: 500.000 đ
-  } else {
-    price = 200000; // Regular: 200.000 đ
-  }
-
-  const total = qty * price;
-
-  totalAmountEl.textContent = total.toLocaleString() + " ₫";
-}
-
-
- // =============================
-// SUBMIT FORM ĐĂNG KÝ
-// =============================
-// LINH
-window.submitRegisterForm = async function () {
-    const user = JSON.parse(localStorage.getItem("currentUser"));
-    if (!user) {
-        alert("Bạn chưa đăng nhập!");
-        return;
-    }
-
-    const payload = {
-        eventId: selectedEventId,          // Long
-        userId: user.user_id,             // Long (từ Account.user_id)
-        name: document.getElementById("fullName").value,
-        email: document.getElementById("email").value,
-        phone: document.getElementById("phone").value,
-        occupation: document.getElementById("occupation").value,
-        ticketType: selectedTicketType,
-        note: document.getElementById("notes").value
-    };
-
-    console.log("PAYLOAD = ", payload);
-
-    try {
-        const res = await fetch("http://localhost:8080/api/events/register", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
+        document.querySelector('.search-input')?.addEventListener('input', (e) => {
+            searchTerm = e.target.value.trim();
+            currentPage = 1;
+            renderEvents();
         });
 
-        let data;
+        document.getElementById('filterRecent')?.addEventListener('change', (e) => {
+            onlyRecent = e.target.checked;
+            currentPage = 1;
+            renderEvents();
+        });
+
+        const tabMap = ['all', 'upcoming', 'ongoing', 'ended'];
+        document.querySelectorAll('.tabs .tab').forEach((tab, idx) => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.tabs .tab').forEach((t) => t.classList.remove('active'));
+                tab.classList.add('active');
+                tabFilter = tab.dataset.tab || tabMap[idx] || 'all';
+                currentPage = 1;
+                renderEvents();
+            });
+        });
+
+        document.getElementById('seeTop')?.addEventListener('click', () => {
+            document.getElementById('top20Modal')?.classList.add('show');
+        });
+        document.getElementById('closeTop20')?.addEventListener('click', () => {
+            document.getElementById('top20Modal')?.classList.remove('show');
+        });
+
+        loadEvents();
+    });
+
+    async function loadEvents() {
+        const eventGrid = document.getElementById('eventGrid');
+        if (!eventGrid) return;
+
         try {
-            const responseText = await res.text();
-            data = JSON.parse(responseText);
-        } catch (e) {
-            console.error("BACKEND ERROR:", e);
-            alert("Đăng ký thất bại! Không thể parse response từ server.");
+            const data = await EventQRApi.get('/events');
+            events = (Array.isArray(data) ? data : []).map((ev) => ({
+                id: ev.eventId,
+                title: ev.title || 'Sự kiện chưa đặt tên',
+                description: ev.description || '',
+                location: ev.location || 'Chưa cập nhật địa điểm',
+                category: ev.category || 'Sự kiện',
+                image: EventQRApi.resolveImageUrl(ev.imageUrl),
+                startTime: ev.startTime,
+                endTime: ev.endTime,
+                maxParticipants: ev.maxParticipants,
+                status: ev.status || 'UPCOMING'
+            }));
+
+            renderEvents();
+            renderSideHotList();
+        } catch (err) {
+            eventGrid.innerHTML = `
+                <div class="eqr-empty-box" style="grid-column: 1 / -1;">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <p>${EventQRApi.escapeHtml(err.message || 'Không thể tải danh sách sự kiện.')}</p>
+                </div>
+            `;
+        }
+    }
+
+    function getFilteredEvents() {
+        return events.filter((ev) => {
+            const meta = EventQRApi.statusMeta(ev.status, ev.startTime, ev.endTime);
+            if (meta.key === 'cancelled' || meta.key === 'draft') {
+                return false;
+            }
+            if (tabFilter !== 'all' && meta.key !== tabFilter) {
+                return false;
+            }
+            if (searchTerm) {
+                const q = searchTerm.toLowerCase();
+                const match =
+                    ev.title.toLowerCase().includes(q) ||
+                    ev.location.toLowerCase().includes(q) ||
+                    ev.category.toLowerCase().includes(q);
+                if (!match) return false;
+            }
+            if (onlyRecent) {
+                if (!ev.startTime) return false;
+                const diffDays = (new Date(ev.startTime) - new Date()) / (1000 * 60 * 60 * 24);
+                if (diffDays < 0 || diffDays > 7) return false;
+            }
+            return true;
+        });
+    }
+
+    function renderEvents() {
+        const eventGrid = document.getElementById('eventGrid');
+        if (!eventGrid) return;
+
+        const filtered = getFilteredEvents();
+        renderPagination(filtered.length);
+
+        if (!filtered.length) {
+            eventGrid.innerHTML = `
+                <div class="eqr-empty-box" style="grid-column: 1 / -1;">
+                    <i class="fas fa-calendar-xmark"></i>
+                    <p>Không tìm thấy sự kiện nào phù hợp với bộ lọc hiện tại.</p>
+                </div>
+            `;
             return;
         }
 
-        if (res.ok && data.success) {
-            // Ẩn form, hiện success
-            document.getElementById("modalBody").style.display = "none";
-            document.getElementById("modalFooter").style.display = "none";
-            document.getElementById("successMessage").style.display = "block";
+        const startIdx = (currentPage - 1) * PAGE_SIZE;
+        const pageItems = filtered.slice(startIdx, startIdx + PAGE_SIZE);
 
-            setTimeout(() => {
-                closeRegisterModal();
-                window.location.href = "tickets.html";
-            }, 1500);
-        } else {
-            // Hiển thị message từ backend (ví dụ: "Bạn đã đăng ký sự kiện này rồi!")
-            const errorMessage = data.message || "Đăng ký thất bại!";
-            alert(errorMessage);
-            console.error("BACKEND ERROR:", data);
-        }
+        eventGrid.innerHTML = pageItems
+            .map((ev) => {
+                const meta = EventQRApi.statusMeta(ev.status, ev.startTime, ev.endTime);
+                const canRegister = meta.key === 'upcoming' || meta.key === 'ongoing';
 
-    } catch (err) {
-        console.error(err);
-        alert("Lỗi kết nối đến server!");
+                return `
+                    <article class="card">
+                        <div class="thumb" style="position: relative;">
+                            <img src="${EventQRApi.escapeHtml(ev.image)}"
+                                 alt="${EventQRApi.escapeHtml(ev.title)}"
+                                 onerror="this.src='${EventQRApi.DEFAULT_EVENT_IMAGE}'">
+                            <span class="eqr-badge ${meta.badgeClass}" style="position: absolute; top: 10px; right: 10px;">
+                                ${meta.label}
+                            </span>
+                        </div>
+                        <div class="card-body" style="padding: 16px;">
+                            <span style="font-size: 12px; font-weight: 600; color: var(--eqr-primary); text-transform: uppercase;">
+                                ${EventQRApi.escapeHtml(ev.category)}
+                            </span>
+                            <h4 style="margin: 6px 0 10px; font-size: 16.5px; line-height: 1.4;">
+                                ${EventQRApi.escapeHtml(ev.title)}
+                            </h4>
+                            <p style="font-size: 13px; color: var(--eqr-text-secondary); margin-bottom: 6px;">
+                                <i class="fas fa-clock" style="width: 16px;"></i>
+                                ${EventQRApi.formatDateRange(ev.startTime, ev.endTime)}
+                            </p>
+                            <p style="font-size: 13px; color: var(--eqr-text-secondary); margin-bottom: 14px;">
+                                <i class="fas fa-map-marker-alt" style="width: 16px;"></i>
+                                ${EventQRApi.escapeHtml(ev.location)}
+                            </p>
+                            <button type="button"
+                                    class="btn ${canRegister ? 'btn-primary' : 'btn-outline'} btn-full"
+                                    ${canRegister ? `onclick="openEventRegisterModal(${ev.id})"` : 'disabled'}
+                                    style="padding: 10px 14px;">
+                                <i class="fas ${canRegister ? 'fa-ticket-alt' : 'fa-lock'}"></i>
+                                ${canRegister ? 'Đăng Ký Tham Gia' : 'Đã Đóng Đăng Ký'}
+                            </button>
+                        </div>
+                    </article>
+                `;
+            })
+            .join('');
     }
-};
-// LINH
 
+    function renderPagination(totalItems) {
+        const paginationEl = document.querySelector('.pagination');
+        if (!paginationEl) return;
+        paginationEl.innerHTML = '';
+        const totalPages = Math.ceil(totalItems / PAGE_SIZE);
+        if (totalPages <= 1) return;
 
-  // =============================
-  // EVENTS
-  // =============================
-  if (searchInput) {
-    searchInput.addEventListener("input", e => {
-      searchTerm = e.target.value.trim();
-      currentPage = 1;
-      renderEvents();
-    });
-  }
+        for (let i = 1; i <= totalPages; i++) {
+            const btn = document.createElement('button');
+            btn.className = `page-btn ${i === currentPage ? 'active' : ''}`;
+            btn.textContent = String(i);
+            btn.addEventListener('click', () => {
+                currentPage = i;
+                renderEvents();
+            });
+            paginationEl.appendChild(btn);
+        }
+    }
 
-  if (filterRecentCheckbox) {
-    filterRecentCheckbox.addEventListener("change", e => {
-      onlyRecent = e.target.checked;
-      currentPage = 1;
-      renderEvents();
-    });
-  }
+    function renderSideHotList() {
+        const hotList = document.getElementById('hotList');
+        const top20List = document.getElementById('top20List');
+        const activeEvents = events.filter((ev) => {
+            const key = EventQRApi.statusMeta(ev.status, ev.startTime, ev.endTime).key;
+            return key === 'upcoming' || key === 'ongoing';
+        });
 
-  if (tabs && tabs.length) {
-    tabs.forEach(tab => {
-      tab.addEventListener("click", () => {
-        tabs.forEach(t => t.classList.remove("active"));
-        tab.classList.add("active");
+        const renderItems = (list, limit) =>
+            list
+                .slice(0, limit)
+                .map(
+                    (ev) => `
+                    <li style="padding: 8px 0; border-bottom: 1px solid var(--eqr-border); cursor: pointer;"
+                        onclick="openEventRegisterModal(${ev.id})">
+                        <div style="font-weight: 600; font-size: 13.5px;">${EventQRApi.escapeHtml(ev.title)}</div>
+                        <div style="font-size: 12px; color: var(--eqr-text-secondary);">
+                            ${EventQRApi.formatDateTime(ev.startTime)} · ${EventQRApi.escapeHtml(ev.location)}
+                        </div>
+                    </li>`
+                )
+                .join('') || '<li style="color: var(--eqr-text-secondary); font-size: 13px;">Chưa có sự kiện sắp diễn ra</li>';
 
-        const txt = tab.textContent.trim();
-        // Map text sang filter value
-        if (txt.includes("Tất cả") || txt === "Tất cả") {
-          tabFilter = "all";
-        } else if (txt.includes("Sắp") || txt === "Sắp diễn ra") {
-          tabFilter = "upcoming";
-        } else if (txt.includes("Đang") || txt === "Đang diễn ra") {
-          tabFilter = "ongoing";
-        } else if (txt.includes("Đã kết thúc") || txt === "Đã kết thúc") {
-          tabFilter = "ended";
-        } else {
-          tabFilter = "all";
+        if (hotList) hotList.innerHTML = renderItems(activeEvents, 5);
+        if (top20List) top20List.innerHTML = renderItems(activeEvents, 20);
+    }
+
+    function openEventRegisterModal(eventId) {
+        const ev = events.find((e) => Number(e.id) === Number(eventId));
+        if (!ev) return;
+
+        selectedEventId = ev.id;
+        selectedTicketType = 'REGULAR';
+
+        const modal = document.getElementById('registerModal');
+        const form = document.getElementById('registerForm');
+        const successMsg = document.getElementById('successMessage');
+        const footer = document.getElementById('modalFooter');
+
+        if (form) form.style.display = 'block';
+        if (successMsg) successMsg.style.display = 'none';
+        if (footer) footer.style.display = 'flex';
+
+        document.getElementById('modalEventImage').src = ev.image;
+        document.getElementById('modalEventTitle').textContent = ev.title;
+        document.getElementById('modalEventLocation').textContent = ev.location;
+        document.getElementById('modalEventDate').textContent = EventQRApi.formatDateRange(ev.startTime, ev.endTime);
+        document.getElementById('modalEventCategory').textContent = ev.category;
+
+        // Pre-fill authenticated user details
+        const user = EventQRApi.getUser();
+        if (user) {
+            const fullNameEl = document.getElementById('fullName');
+            const emailEl = document.getElementById('email');
+            const phoneEl = document.getElementById('phone');
+            if (fullNameEl && !fullNameEl.value) fullNameEl.value = user.name || '';
+            if (emailEl && !emailEl.value) emailEl.value = user.email || '';
+            if (phoneEl && !phoneEl.value) phoneEl.value = user.phone || '';
         }
 
-        console.log('🔍 Tab filter changed to:', tabFilter); // Debug log
-        currentPage = 1;
-        renderEvents();
-      });
-    });
-  }
-// ==========================================
-// 🔥 TOP 20 SỰ KIỆN – LẤY TỪ BẢNG EVENT
-// ==========================================
+        document.querySelectorAll('.ticket-option').forEach((opt) => {
+            opt.classList.toggle('selected', opt.dataset.type === 'REGULAR');
+        });
 
-const btnSeeTop = document.getElementById("seeTop");
-const top20Modal = document.getElementById("top20Modal");
-const top20List = document.getElementById("top20List");
-const closeTop20 = document.getElementById("closeTop20");
+        modal?.classList.add('active');
+        if (modal) modal.style.display = 'flex';
+    }
 
-btnSeeTop?.addEventListener("click", () => {
-    const top20 = getTop20Events();
-    renderTop20(top20);
-    top20Modal.classList.add("active");
-});
+    function closeRegisterModal() {
+        const modal = document.getElementById('registerModal');
+        modal?.classList.remove('active');
+        if (modal) modal.style.display = 'none';
+        document.getElementById('top20Modal')?.classList.remove('show');
+    }
 
-closeTop20?.addEventListener("click", () => {
-    top20Modal.classList.remove("active");
-});
+    function selectTicket(el, type) {
+        selectedTicketType = (type || 'REGULAR').toUpperCase();
+        document.querySelectorAll('.ticket-option').forEach((opt) => opt.classList.remove('selected'));
+        el?.classList.add('selected');
+    }
 
-// ⭐ SORT TOP 20 theo created_at (hoặc event_id nếu created_at null)
-function getTop20Events() {
-    return [...events]
-        .sort((a, b) => {
-            const da = new Date(a.createdAt || a.id);
-            const db = new Date(b.createdAt || b.id);
-            return db - da; // newest first
-        })
-        .slice(0, 20);
-}
+    async function submitRegisterForm() {
+        const user = EventQRApi.getUser();
+        const userId = EventQRApi.getUserId(user);
+        if (!userId || !selectedEventId) {
+            EventQRApi.showToast('Vui lòng đăng nhập để đăng ký sự kiện', 'error');
+            return;
+        }
 
-// ⭐ RENDER TOP 20
-function renderTop20(list) {
-    top20List.innerHTML = "";
+        const name = document.getElementById('fullName')?.value.trim() || '';
+        const email = document.getElementById('email')?.value.trim() || '';
+        const phone = document.getElementById('phone')?.value.trim() || '';
+        const occupation = document.getElementById('occupation')?.value || '';
+        const note = document.getElementById('notes')?.value.trim() || '';
 
-    list.forEach((ev, index) => {
-        const li = document.createElement("li");
-        li.innerHTML = `
-            <span class="top20-rank">${String(index + 1).padStart(2, "0")}</span>
-            <span>${ev.title}</span>
-            <span class="top20-score">${ev.category || ""}</span>
-        `;
-        top20List.appendChild(li);
-    });
-}
-// ==========================================
-// 🔥 DANH SÁCH HOT (Top 5) – LẤY TỪ EVENTS
-// ==========================================
+        if (!name || !email || !phone) {
+            EventQRApi.showToast('Vui lòng điền đầy đủ Họ tên, Email và Số điện thoại', 'warning');
+            return;
+        }
 
-const hotList = document.getElementById("hotList");
+        try {
+            await EventQRApi.post('/events/register', {
+                eventId: selectedEventId,
+                userId,
+                name,
+                email,
+                phone,
+                occupation,
+                ticketType: selectedTicketType,
+                note
+            });
 
-function loadHotList() {
+            document.getElementById('registerForm').style.display = 'none';
+            document.getElementById('modalFooter').style.display = 'none';
+            document.getElementById('successMessage').style.display = 'block';
+            EventQRApi.showToast('Đăng ký sự kiện thành công!', 'success');
+        } catch (err) {
+            EventQRApi.showToast(err.message || 'Không thể đăng ký sự kiện', 'error');
+        }
+    }
 
-    if (!hotList) return;
-
-    // Lấy top 5 sự kiện mới nhất
-    const top5 = [...events]
-        .sort((a, b) => {
-            const da = new Date(a.createdAt || a.startTime || 0);
-            const db = new Date(b.createdAt || b.startTime || 0);
-            return db - da;
-        })
-        .slice(0, 5);
-
-    hotList.innerHTML = "";
-
-    top5.forEach(ev => {
-        const li = document.createElement("li");
-        li.innerHTML = `
-            <a href="javascript:void(0)">${ev.title}</a>
-        `;
-        hotList.appendChild(li);
-    });
-}
-  // START
-  loadEvents().then(() => {
-    loadHotList();
-});
-});
+    global.openEventRegisterModal = openEventRegisterModal;
+    global.closeRegisterModal = closeRegisterModal;
+    global.selectTicket = selectTicket;
+    global.submitRegisterForm = submitRegisterForm;
+})(typeof window !== 'undefined' ? window : globalThis);

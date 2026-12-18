@@ -1,6 +1,6 @@
 {
   "name": "eventqr-frontend",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "description": "EventQR Frontend - Hệ thống quản lý sự kiện thông minh",
   "scripts": {
@@ -10,8 +10,7 @@
     "test:cypress:run": "cypress run"
   },
   "dependencies": {
-    "lite-server": "^2.6.1",
-    "axios": "^0.21.4"
+    "lite-server": "^2.6.1"
   },
   "devDependencies": {
     "cypress": "^15.7.1"

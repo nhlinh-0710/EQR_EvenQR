@@ -8,7 +8,8 @@ class Chatbot {
         this.isOpen = false;
         this.conversationId = this.generateConversationId();
         this.messages = [];
-        this.apiBase = 'http://localhost:8080/api/chatbot';
+        const apiOrigin = (window.EventQRApi && window.EventQRApi.API_ORIGIN) || 'http://localhost:8080';
+        this.apiBase = `${apiOrigin}/api/chatbot`;
         
         this.init();
     }

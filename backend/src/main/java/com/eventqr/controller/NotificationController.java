@@ -1,6 +1,7 @@
 package com.eventqr.controller;
 
 import com.eventqr.model.Notification;
+import com.eventqr.security.SecurityUtils;
 import com.eventqr.service.NotificationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -20,74 +21,67 @@ public class NotificationController {
         this.notificationService = notificationService;
     }
 
-    /**
-     * GET /api/notifications/user/{userId}
-     * Lấy tất cả thông báo của user
-     */
     @GetMapping("/user/{userId}")
     public ResponseEntity<?> getNotificationsByUserId(@PathVariable Long userId) {
         try {
-            List<Notification> notifications = notificationService.getNotificationsByUserId(userId);
+            Long resolvedId = SecurityUtils.resolveUserId(userId);
+            List<Notification> notifications = notificationService.getNotificationsByUserId(resolvedId);
             return ResponseEntity.ok(notifications);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(
-                Map.of("success", false, "message", e.getMessage())
-            );
+            return ResponseEntity.badRequest().body(Map.of("success", false, "message", e.getMessage()));
         }
     }
 
-    /**
-     * GET /api/notifications/user/{userId}/unread
-     * Lấy thông báo chưa đọc
-     */
     @GetMapping("/user/{userId}/unread")
     public ResponseEntity<?> getUnreadNotifications(@PathVariable Long userId) {
         try {
-            List<Notification> notifications = notificationService.getUnreadNotifications(userId);
+            Long resolvedId = SecurityUtils.resolveUserId(userId);
+            List<Notification> notifications = notificationService.getUnreadNotifications(resolvedId);
             return ResponseEntity.ok(notifications);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(
-                Map.of("success", false, "message", e.getMessage())
-            );
+            return ResponseEntity.badRequest().body(Map.of("success", false, "message", e.getMessage()));
         }
     }
 
-    /**
-     * GET /api/notifications/user/{userId}/count
-     * Đếm số thông báo chưa đọc
-     */
     @GetMapping("/user/{userId}/count")
     public ResponseEntity<?> countUnreadNotifications(@PathVariable Long userId) {
         try {
-            long count = notificationService.countUnreadNotifications(userId);
+            Long resolvedId = SecurityUtils.resolveUserId(userId);
+            long count = notificationService.countUnreadNotifications(resolvedId);
             return ResponseEntity.ok(Map.of("count", count));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(
-                Map.of("success", false, "message", e.getMessage())
-            );
+            return ResponseEntity.badRequest().body(Map.of("success", false, "message", e.getMessage()));
         }
     }
 
-    /**
-     * PUT /api/notifications/{notificationId}/read
-     * Đánh dấu thông báo là đã đọc
-     */
     @PutMapping("/{notificationId}/read")
     public ResponseEntity<?> markAsRead(
             @PathVariable Long notificationId,
-            @RequestParam Long userId) {
+            @RequestParam Long userId
+    ) {
         try {
-            notificationService.markAsRead(notificationId, userId);
+            Long resolvedId = SecurityUtils.resolveUserId(userId);
+            notificationService.markAsRead(notificationId, resolvedId);
             return ResponseEntity.ok(Map.of("success", true, "message", "Đã đánh dấu đã đọc"));
         } catch (IllegalStateException e) {
-            return ResponseEntity.status(403).body(
-                Map.of("success", false, "message", e.getMessage())
-            );
+            return ResponseEntity.status(403).body(Map.of("success", false, "message", e.getMessage()));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(
-                Map.of("success", false, "message", e.getMessage())
-            );
+            return ResponseEntity.badRequest().body(Map.of("success", false, "message", e.getMessage()));
+        }
+    }
+
+    @PutMapping("/user/{userId}/read-all")
+    public ResponseEntity<?> markAllAsRead(@PathVariable Long userId) {
+        try {
+            Long resolvedId = SecurityUtils.resolveUserId(userId);
+            int updated = notificationService.markAllAsRead(resolvedId);
+            return ResponseEntity.ok(Map.of(
+                    "success", true,
+                    "updated", updated,
+                    "message", "Đã đánh dấu tất cả thông báo là đã đọc"
+            ));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("success", false, "message", e.getMessage()));
         }
     }
 }
-

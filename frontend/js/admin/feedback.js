@@ -1,704 +1,346 @@
-/* =========================================================
-   FEEDBACK PAGE JS — LOGIC KẾT NỐI API VÀO HTML
-   ========================================================= */
-
-// API Configuration
-// Tránh duplicate declaration
-if (typeof window.FEEDBACK_API_BASE_URL === 'undefined') {
-    window.FEEDBACK_API_BASE_URL = 'http://localhost:8080/api';
-}
-// Dùng tên biến riêng để tránh xung đột với các file khác
-const FEEDBACK_API_BASE_URL = window.FEEDBACK_API_BASE_URL;
-let allFeedbacks = [];
-let currentSelectedFeedback = null;
-let currentOrganizerId = null;
-
-// Initialize on page load
-document.addEventListener('DOMContentLoaded', function() {
-    console.log('📝 Feedback page loading...');
-    
-    // Check authentication
-    const userData = getCurrentUser();
-    if (!userData) {
-        console.error('❌ Chưa đăng nhập!');
-        redirectToHome();
-        return;
-    }
-    
-    currentOrganizerId = userData.user_id;
-    if (!currentOrganizerId) {
-        console.error('❌ Không tìm thấy organizer ID!');
-        return;
-    }
-    
-    // Update user name in header
-    const userNameElement = document.getElementById('userName');
-    if (userNameElement) {
-        userNameElement.textContent = userData.name || 'Người dùng';
-    }
-    
-    // Initialize page
-    initializeFeedbackPage();
-    
-    console.log('✅ Feedback page loaded successfully');
-});
-
 /**
- * Initialize feedback page
+ * EventQR Organizer Feedback Management Controller
  */
-function initializeFeedbackPage() {
-    // Load feedbacks
-    loadFeedbacks();
-    
-    // Setup event listeners
-    setupEventListeners();
-}
+(function (global) {
+    'use strict';
 
-/**
- * Setup event listeners for filters, search, etc.
- */
-function setupEventListeners() {
-    // Event filter
-    const eventFilter = document.querySelector('.af-filters .af-select:first-of-type');
-    if (eventFilter) {
-        eventFilter.addEventListener('change', handleEventFilter);
-    }
-    
-    // Rating filter
-    const ratingFilter = document.querySelectorAll('.af-select')[1];
-    if (ratingFilter) {
-        ratingFilter.addEventListener('change', handleRatingFilter);
-    }
-    
-    // Search input
-    const searchInput = document.querySelector('.af-search input');
-    if (searchInput) {
-        searchInput.addEventListener('input', handleSearch);
-    }
-    
-    // Export buttons
-    const exportAllBtn = document.getElementById('exportAllBtn');
-    if (exportAllBtn) {
-        exportAllBtn.addEventListener('click', exportAllFeedbacks);
-    }
-    
-    const exportSingleBtn = document.getElementById('exportSingleBtn');
-    if (exportSingleBtn) {
-        exportSingleBtn.addEventListener('click', exportSingleFeedback);
-    }
-}
+    let allFeedbacks = [];
+    let currentSelectedFeedback = null;
+    let currentOrganizerId = null;
 
-/**
- * Load feedbacks from API (global function for retry button)
- */
-window.loadFeedbacks = async function() {
-    const container = document.getElementById('af-feedback-groups');
-    const emptyState = document.getElementById('af-empty-state');
-    
-    if (!container) {
-        console.error('❌ Không tìm thấy container af-feedback-groups');
-        return;
-    }
-    
-    container.innerHTML = '<p style="text-align: center; padding: 40px;"><i class="fas fa-spinner fa-spin"></i> Đang tải feedback...</p>';
-    
-    try {
-        const url = `${FEEDBACK_API_BASE_URL}/feedback/organizer/${currentOrganizerId}`;
-        console.log('📡 Đang gọi API:', url);
-        
-        const response = await fetch(url);
-        
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
+    document.addEventListener('DOMContentLoaded', () => {
+        const userData = initAuth('organizer');
+        if (!userData) return;
+
+        currentOrganizerId = EventQRApi.getUserId(userData);
+        if (!currentOrganizerId || !document.getElementById('af-feedback-groups')) return;
+
+        document.getElementById('afEventFilter')?.addEventListener('change', applyFilters);
+        document.getElementById('afRatingFilter')?.addEventListener('change', applyFilters);
+        document.getElementById('afSearchInput')?.addEventListener('input', applyFilters);
+        document.getElementById('exportAllBtn')?.addEventListener('click', () => exportFeedbacksCsv(allFeedbacks, 'all_feedbacks'));
+        document.getElementById('exportSingleBtn')?.addEventListener('click', () => {
+            if (!currentSelectedFeedback) return;
+            const sameEvent = allFeedbacks.filter((f) => f.eventId === currentSelectedFeedback.eventId);
+            exportFeedbacksCsv(sameEvent, `feedback_event_${currentSelectedFeedback.eventId}`);
+        });
+
+        loadFeedbacks();
+    });
+
+    async function loadFeedbacks() {
+        const container = document.getElementById('af-feedback-groups');
+        const emptyState = document.getElementById('af-empty-state');
+        if (!container) return;
+
+        container.innerHTML = `
+            <div class="eqr-empty-box">
+                <i class="fas fa-spinner fa-spin"></i>
+                <p>Đang tải danh sách đánh giá...</p>
+            </div>
+        `;
+
+        try {
+            const data = await EventQRApi.get(`/feedback/organizer/${currentOrganizerId}`);
+            allFeedbacks = Array.isArray(data) ? data : (data?.feedbacks || []);
+            populateEventFilter(allFeedbacks);
+            updateSummaryCards(allFeedbacks);
+
+            if (!allFeedbacks.length) {
+                container.style.display = 'none';
+                if (emptyState) emptyState.style.display = 'block';
+                return;
+            }
+
+            container.style.display = 'block';
+            if (emptyState) emptyState.style.display = 'none';
+            renderFeedbackGroups(allFeedbacks);
+        } catch (err) {
+            container.innerHTML = `
+                <div class="eqr-empty-box">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <p>${EventQRApi.escapeHtml(err.message || 'Không thể tải danh sách đánh giá')}</p>
+                </div>
+            `;
         }
-        
-        const data = await response.json();
-        console.log('✅ Nhận được feedback:', data);
-        
-        // Check if data is wrapped in a response object
-        if (data.success === false) {
-            throw new Error(data.message || 'Lỗi khi lấy feedback');
-        }
-        
-        // Handle both array and object responses
-        const feedbacks = Array.isArray(data) ? data : (data.feedbacks || []);
-        allFeedbacks = feedbacks;
-        
-        if (feedbacks.length === 0) {
-            container.style.display = 'none';
+    }
+
+    function populateEventFilter(feedbacks) {
+        const select = document.getElementById('afEventFilter');
+        if (!select) return;
+        const currentVal = select.value;
+        const eventMap = new Map();
+        feedbacks.forEach((f) => {
+            if (f.eventId && !eventMap.has(String(f.eventId))) {
+                eventMap.set(String(f.eventId), f.eventTitle || `Sự kiện #${f.eventId}`);
+            }
+        });
+        select.innerHTML =
+            '<option value="">Tất cả sự kiện</option>' +
+            Array.from(eventMap.entries())
+                .map(([id, title]) => `<option value="${id}">${EventQRApi.escapeHtml(title)}</option>`)
+                .join('');
+        select.value = currentVal;
+    }
+
+    function updateSummaryCards(feedbacks) {
+        const total = feedbacks.length;
+        const sum = feedbacks.reduce((acc, f) => acc + (Number(f.rating) || 0), 0);
+        const avg = total > 0 ? (sum / total).toFixed(1) : '0.0';
+        const fiveStars = feedbacks.filter((f) => Number(f.rating) === 5).length;
+        const fiveStarPct = total > 0 ? Math.round((fiveStars / total) * 100) : 0;
+        const repliedCount = feedbacks.filter((f) => f.organizerReply && f.organizerReply.trim()).length;
+
+        const now = new Date();
+        const todayCount = feedbacks.filter((f) => {
+            const d = new Date(f.createdAt);
+            return (
+                !isNaN(d.getTime()) &&
+                d.getFullYear() === now.getFullYear() &&
+                d.getMonth() === now.getMonth() &&
+                d.getDate() === now.getDate()
+            );
+        }).length;
+
+        setText('afAvgRating', avg);
+        setText('afTotalCount', `Trên ${total} đánh giá`);
+        setText('afTodayCount', String(todayCount));
+        setText('afRepliedCount', `Đã phản hồi: ${repliedCount}/${total}`);
+        setText('afFiveStarRate', `${fiveStarPct}%`);
+        setText('afFiveStarCount', `${fiveStars} đánh giá 5 sao`);
+    }
+
+    function applyFilters() {
+        const eventIdVal = document.getElementById('afEventFilter')?.value || '';
+        const ratingVal = document.getElementById('afRatingFilter')?.value || '';
+        const keyword = (document.getElementById('afSearchInput')?.value || '').trim().toLowerCase();
+
+        const filtered = allFeedbacks.filter((f) => {
+            if (eventIdVal && String(f.eventId) !== eventIdVal) return false;
+            const r = Number(f.rating) || 0;
+            if (ratingVal === '5' && r !== 5) return false;
+            if (ratingVal === '4' && r !== 4) return false;
+            if (ratingVal === '3' && r !== 3) return false;
+            if (ratingVal === '1-2' && r > 2) return false;
+            if (keyword) {
+                const hay = `${f.userName || ''} ${f.comment || ''} ${f.eventTitle || ''}`.toLowerCase();
+                if (!hay.includes(keyword)) return false;
+            }
+            return true;
+        });
+
+        const container = document.getElementById('af-feedback-groups');
+        const emptyState = document.getElementById('af-empty-state');
+        if (!filtered.length) {
+            if (container) container.style.display = 'none';
             if (emptyState) emptyState.style.display = 'block';
-            updateSummaryCards([]);
             return;
         }
-        
-        container.style.display = 'block';
+        if (container) container.style.display = 'block';
         if (emptyState) emptyState.style.display = 'none';
-        
-        // Render feedbacks
-        renderFeedbacks(feedbacks);
-        
-        // Update summary cards
-        updateSummaryCards(feedbacks);
-        
-        // Populate event filter
-        populateEventFilter(feedbacks);
-        
-    } catch (error) {
-        console.error('❌ Lỗi khi tải feedback:', error);
-        container.innerHTML = `
-            <div style="text-align: center; padding: 40px; color: #ef4444;">
-                <i class="fas fa-exclamation-triangle" style="font-size: 48px; margin-bottom: 16px;"></i>
-                <p style="font-size: 16px; margin-bottom: 8px;">Không thể tải feedback</p>
-                <p style="font-size: 14px; color: #64748b;">${error.message}</p>
-                <button onclick="loadFeedbacks()" style="margin-top: 16px; padding: 8px 16px; background: #3b82f6; color: white; border: none; border-radius: 6px; cursor: pointer;">
-                    Thử lại
-                </button>
-            </div>
-        `;
+        renderFeedbackGroups(filtered);
     }
-}
 
-/**
- * Render feedbacks grouped by event
- */
-function renderFeedbacks(feedbacks) {
-    const container = document.getElementById('af-feedback-groups');
-    if (!container) return;
-    
-    // Group feedbacks by event
-    const groupedByEvent = {};
-    feedbacks.forEach(feedback => {
-        const eventId = feedback.eventId;
-        if (!groupedByEvent[eventId]) {
-            groupedByEvent[eventId] = {
-                eventId: eventId,
-                eventName: feedback.eventTitle || 'Sự kiện không có tên',
-                feedbacks: []
-            };
-        }
-        groupedByEvent[eventId].feedbacks.push(feedback);
-    });
-    
-    // Sort events by most recent feedback
-    const eventGroups = Object.values(groupedByEvent).sort((a, b) => {
-        const aLatest = new Date(a.feedbacks[0].createdAt || 0);
-        const bLatest = new Date(b.feedbacks[0].createdAt || 0);
-        return bLatest - aLatest;
-    });
-    
-    // Render HTML
-    let html = '';
-    eventGroups.forEach(group => {
-        // Sort feedbacks by date (newest first)
-        group.feedbacks.sort((a, b) => {
-            const dateA = new Date(a.createdAt || 0);
-            const dateB = new Date(b.createdAt || 0);
-            return dateB - dateA;
+    function renderFeedbackGroups(feedbacks) {
+        const container = document.getElementById('af-feedback-groups');
+        if (!container) return;
+
+        const grouped = new Map();
+        feedbacks.forEach((f) => {
+            const key = f.eventId || 0;
+            if (!grouped.has(key)) {
+                grouped.set(key, {
+                    eventId: key,
+                    eventTitle: f.eventTitle || `Sự kiện #${key}`,
+                    items: []
+                });
+            }
+            grouped.get(key).items.push(f);
         });
-        
-        html += `
-            <div class="af-event-group" data-event-id="${group.eventId}">
-                <div class="af-event-header">
-                    <h4 class="af-event-name">${escapeHtml(group.eventName)}</h4>
-                    <span class="af-event-count">${group.feedbacks.length} feedback</span>
-                </div>
-                <div class="af-feedback-list">
-                    ${group.feedbacks.map(feedback => renderFeedbackItem(feedback)).join('')}
-                </div>
-            </div>
-        `;
-    });
-    
-    container.innerHTML = html;
-    
-    // Attach click handlers
-    attachFeedbackClickHandlers();
-}
 
-/**
- * Render a single feedback item
- */
-function renderFeedbackItem(feedback) {
-    const rating = feedback.rating || 0;
-    const stars = '★'.repeat(rating) + '☆'.repeat(5 - rating);
-    const userName = feedback.userName || 'Khách ẩn danh';
-    const comment = feedback.comment || '(Không có bình luận)';
-    const time = formatDateTime(feedback.createdAt);
-    const hasReply = feedback.organizerReply && feedback.organizerReply.trim().length > 0;
-    
-    return `
-        <div class="af-feedback-item" data-feedback-id="${feedback.feedbackId}">
-            <div class="af-feedback-header">
-                <div class="af-feedback-user">
-                    <strong>${escapeHtml(userName)}</strong>
-                    <span class="af-feedback-rating" title="${rating} sao">${stars}</span>
-                </div>
-                <span class="af-feedback-time">${time}</span>
-            </div>
-            <div class="af-feedback-comment">${escapeHtml(comment)}</div>
-            ${hasReply ? '<div class="af-feedback-replied"><i class="fas fa-reply"></i> Đã phản hồi</div>' : ''}
-        </div>
-    `;
-}
+        container.innerHTML = Array.from(grouped.values())
+            .map((group) => {
+                const groupAvg = (
+                    group.items.reduce((s, x) => s + (Number(x.rating) || 0), 0) / group.items.length
+                ).toFixed(1);
 
-/**
- * Attach click handlers to feedback items
- */
-function attachFeedbackClickHandlers() {
-    const feedbackItems = document.querySelectorAll('.af-feedback-item');
-    feedbackItems.forEach(item => {
-        item.addEventListener('click', function(e) {
-            const feedbackId = parseInt(this.getAttribute('data-feedback-id'));
-            selectFeedback(feedbackId);
-        });
-    });
-}
-
-/**
- * Select a feedback to show details (global function for onclick)
- */
-window.selectFeedback = function(feedbackId) {
-    const feedback = allFeedbacks.find(f => f.feedbackId === feedbackId);
-    if (!feedback) {
-        console.error('❌ Không tìm thấy feedback:', feedbackId);
-        return;
+                return `
+                    <div class="af-event-group" style="margin-bottom: 18px; border: 1px solid var(--eqr-border); border-radius: 12px; overflow: hidden; background: #fff;">
+                        <div style="padding: 13px 16px; background: var(--eqr-surface-subtle); display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--eqr-border);">
+                            <strong>${EventQRApi.escapeHtml(group.eventTitle)}</strong>
+                            <span class="eqr-badge eqr-badge-info">★ ${groupAvg} (${group.items.length})</span>
+                        </div>
+                        <div>
+                            ${group.items
+                                .map((item) => {
+                                    const stars = '★'.repeat(item.rating || 0) + '☆'.repeat(5 - (item.rating || 0));
+                                    const hasReply = Boolean(item.organizerReply && item.organizerReply.trim());
+                                    const isSelected =
+                                        currentSelectedFeedback &&
+                                        currentSelectedFeedback.feedbackId === item.feedbackId;
+                                    return `
+                                        <div class="af-row ${isSelected ? 'selected' : ''}"
+                                             style="padding: 14px 16px; border-bottom: 1px solid var(--eqr-border); cursor: pointer; transition: background 0.15s;"
+                                             onclick="selectFeedbackItem(${item.feedbackId})">
+                                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                                                <span style="font-weight: 600;">${EventQRApi.escapeHtml(item.userName || 'Người tham dự')}</span>
+                                                <span style="color: #f59e0b; font-size: 13.5px;">${stars}</span>
+                                            </div>
+                                            <p style="font-size: 13.5px; color: var(--eqr-text-secondary); margin: 4px 0 6px;">
+                                                ${EventQRApi.escapeHtml(item.comment || '(Không có bình luận)')}
+                                            </p>
+                                            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--eqr-text-muted);">
+                                                <span>${EventQRApi.formatDateTime(item.createdAt)}</span>
+                                                ${
+                                                    hasReply
+                                                        ? '<span class="eqr-badge eqr-badge-success">Đã phản hồi</span>'
+                                                        : '<span class="eqr-badge eqr-badge-warning">Chưa phản hồi</span>'
+                                                }
+                                            </div>
+                                        </div>
+                                    `;
+                                })
+                                .join('')}
+                        </div>
+                    </div>
+                `;
+            })
+            .join('');
     }
-    
-    currentSelectedFeedback = feedback;
-    
-    // Update side panel
-    updateSidePanel(feedback);
-    
-    // Highlight selected item
-    document.querySelectorAll('.af-feedback-item').forEach(item => {
-        item.classList.remove('active');
-    });
-    const selectedItem = document.querySelector(`[data-feedback-id="${feedbackId}"]`);
-    if (selectedItem) {
-        selectedItem.classList.add('active');
-    }
-}
 
-/**
- * Update side panel with feedback details
- */
-function updateSidePanel(feedback) {
-    const placeholder = document.getElementById('af-side-content');
-    const details = document.getElementById('af-side-details');
-    
-    if (!placeholder || !details) return;
-    
-    // Hide placeholder, show details
-    placeholder.style.display = 'none';
-    details.style.display = 'block';
-    
-    // Update content
-    const eventName = document.getElementById('side-event-name');
-    const userName = document.getElementById('side-user-name');
-    const rating = document.getElementById('side-rating');
-    const time = document.getElementById('side-time');
-    const content = document.getElementById('side-content');
-    
-    if (eventName) eventName.textContent = feedback.eventTitle || 'Sự kiện không có tên';
-    if (userName) {
-        const name = feedback.userName || 'Khách ẩn danh';
-        const ratingValue = feedback.rating || 0;
-        userName.innerHTML = `${escapeHtml(name)} · <span id="side-rating">${ratingValue} sao</span>`;
-    }
-    if (time) time.textContent = formatDateTime(feedback.createdAt);
-    if (content) content.textContent = feedback.comment || '(Không có bình luận)';
-    
-    // Update reply section
-    updateReplySection(feedback);
-}
+    function selectFeedbackItem(feedbackId) {
+        const fb = allFeedbacks.find((f) => Number(f.feedbackId) === Number(feedbackId));
+        if (!fb) return;
+        currentSelectedFeedback = fb;
 
-/**
- * Update reply section
- */
-function updateReplySection(feedback) {
-    const replyDisplay = document.getElementById('af-reply-display');
-    const replyForm = document.getElementById('af-reply-form');
-    const replyText = document.getElementById('af-reply-text');
-    const replyTime = document.getElementById('af-reply-time');
-    const replyInput = document.getElementById('af-reply-input');
-    const cancelBtn = document.getElementById('af-reply-cancel');
-    
-    if (!replyDisplay || !replyForm) return;
-    
-    const hasReply = feedback.organizerReply && feedback.organizerReply.trim().length > 0;
-    
-    if (hasReply) {
-        // Show existing reply
-        replyDisplay.style.display = 'block';
-        replyForm.style.display = 'none';
-        
-        if (replyText) replyText.textContent = feedback.organizerReply;
-        if (replyTime) {
-            replyTime.textContent = formatDateTime(feedback.organizerReplyAt);
-        }
-    } else {
-        // Show form to create new reply
-        replyDisplay.style.display = 'none';
-        replyForm.style.display = 'block';
-        
-        if (replyInput) {
-            replyInput.value = '';
+        document.getElementById('af-side-content').style.display = 'none';
+        document.getElementById('af-side-details').style.display = 'block';
+
+        setText('side-event-name', fb.eventTitle || `Sự kiện #${fb.eventId}`);
+        setText('side-user-name', fb.userName || 'Người tham dự');
+        setText('side-rating', `${fb.rating || 0}/5 ★`);
+        setText('side-time', EventQRApi.formatDateTime(fb.createdAt));
+        setText('side-content', fb.comment || '(Không có nội dung nhận xét)');
+
+        const replyDisplay = document.getElementById('af-reply-display');
+        const replyForm = document.getElementById('af-reply-form');
+        const replyInput = document.getElementById('af-reply-input');
+        const cancelBtn = document.getElementById('af-reply-cancel');
+
+        if (fb.organizerReply && fb.organizerReply.trim()) {
+            replyDisplay.style.display = 'block';
+            replyForm.style.display = 'none';
+            setText('af-reply-text', fb.organizerReply);
+            setText(
+                'af-reply-time',
+                fb.organizerReplyAt ? `Phản hồi lúc: ${EventQRApi.formatDateTime(fb.organizerReplyAt)}` : ''
+            );
+        } else {
+            replyDisplay.style.display = 'none';
+            replyForm.style.display = 'block';
+            if (replyInput) replyInput.value = '';
             if (cancelBtn) cancelBtn.style.display = 'none';
         }
     }
-}
 
-/**
- * Submit reply to feedback (global function for onclick)
- */
-window.submitReply = async function() {
-    if (!currentSelectedFeedback) {
-        alert('Vui lòng chọn một feedback để phản hồi');
-        return;
+    function editReply() {
+        if (!currentSelectedFeedback) return;
+        document.getElementById('af-reply-display').style.display = 'none';
+        document.getElementById('af-reply-form').style.display = 'block';
+        document.getElementById('af-reply-input').value = currentSelectedFeedback.organizerReply || '';
+        document.getElementById('af-reply-cancel').style.display = 'inline-flex';
     }
-    
-    const replyInput = document.getElementById('af-reply-input');
-    if (!replyInput) return;
-    
-    const replyText = replyInput.value.trim();
-    if (!replyText) {
-        alert('Vui lòng nhập nội dung phản hồi');
-        return;
+
+    function cancelReply() {
+        if (currentSelectedFeedback) {
+            selectFeedbackItem(currentSelectedFeedback.feedbackId);
+        }
     }
-    
-    try {
-        const url = `${FEEDBACK_API_BASE_URL}/feedback/${currentSelectedFeedback.feedbackId}/reply`;
-        console.log('📡 Đang gửi reply:', url);
-        
-        const response = await fetch(url, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
+
+    async function submitReply() {
+        if (!currentSelectedFeedback) return;
+        const replyText = document.getElementById('af-reply-input')?.value.trim() || '';
+        if (!replyText) {
+            EventQRApi.showToast('Vui lòng nhập nội dung phản hồi', 'warning');
+            return;
+        }
+
+        try {
+            const res = await EventQRApi.post(`/feedback/${currentSelectedFeedback.feedbackId}/reply`, {
                 organizerId: currentOrganizerId,
                 reply: replyText
-            })
-        });
-        
-        if (!response.ok) {
-            const errorData = await response.json();
-            throw new Error(errorData.message || 'Lỗi khi gửi phản hồi');
-        }
-        
-        const data = await response.json();
-        console.log('✅ Reply thành công:', data);
-        
-        // Update feedback in local data
-        if (data.feedback) {
-            const index = allFeedbacks.findIndex(f => f.feedbackId === currentSelectedFeedback.feedbackId);
-            if (index !== -1) {
-                allFeedbacks[index] = data.feedback;
-                currentSelectedFeedback = data.feedback;
-            }
-        }
-        
-        // Update UI
-        updateReplySection(currentSelectedFeedback);
-        
-        // Show success message
-        alert('Đã gửi phản hồi thành công!');
-        
-    } catch (error) {
-        console.error('❌ Lỗi khi gửi reply:', error);
-        alert('Lỗi: ' + error.message);
-    }
-}
+            });
+            const updated = res?.feedback || {};
+            currentSelectedFeedback.organizerReply = updated.organizerReply || replyText;
+            currentSelectedFeedback.organizerReplyAt = updated.organizerReplyAt || new Date().toISOString();
 
-/**
- * Edit reply (global function for onclick)
- */
-window.editReply = function() {
-    if (!currentSelectedFeedback) return;
-    
-    const replyDisplay = document.getElementById('af-reply-display');
-    const replyForm = document.getElementById('af-reply-form');
-    const replyInput = document.getElementById('af-reply-input');
-    const cancelBtn = document.getElementById('af-reply-cancel');
-    
-    if (!replyDisplay || !replyForm || !replyInput) return;
-    
-    // Show form with existing reply
-    replyDisplay.style.display = 'none';
-    replyForm.style.display = 'block';
-    
-    if (currentSelectedFeedback.organizerReply) {
-        replyInput.value = currentSelectedFeedback.organizerReply;
-    }
-    
-    if (cancelBtn) cancelBtn.style.display = 'inline-block';
-}
-
-/**
- * Cancel reply editing (global function for onclick)
- */
-window.cancelReply = function() {
-    if (!currentSelectedFeedback) return;
-    
-    const replyDisplay = document.getElementById('af-reply-display');
-    const replyForm = document.getElementById('af-reply-form');
-    const cancelBtn = document.getElementById('af-reply-cancel');
-    
-    if (!replyDisplay || !replyForm) return;
-    
-    // Show display again
-    updateReplySection(currentSelectedFeedback);
-    
-    if (cancelBtn) cancelBtn.style.display = 'none';
-}
-
-/**
- * Handle event filter change
- */
-function handleEventFilter(e) {
-    const selectedEvent = e.target.value;
-    filterFeedbacks(selectedEvent, null, null);
-}
-
-/**
- * Handle rating filter change
- */
-function handleRatingFilter(e) {
-    const selectedRating = e.target.value;
-    filterFeedbacks(null, selectedRating, null);
-}
-
-/**
- * Handle search input
- */
-function handleSearch(e) {
-    const searchTerm = e.target.value.trim();
-    filterFeedbacks(null, null, searchTerm);
-}
-
-/**
- * Filter feedbacks
- */
-function filterFeedbacks(eventFilter, ratingFilter, searchTerm) {
-    let filtered = [...allFeedbacks];
-    
-    // Filter by event
-    if (eventFilter && eventFilter !== 'Tất cả sự kiện') {
-        filtered = filtered.filter(f => f.eventTitle === eventFilter);
-    }
-    
-    // Filter by rating
-    if (ratingFilter && ratingFilter !== '') {
-        if (ratingFilter === '5 sao') {
-            filtered = filtered.filter(f => f.rating === 5);
-        } else if (ratingFilter === '4 sao') {
-            filtered = filtered.filter(f => f.rating === 4);
-        } else if (ratingFilter === '3 sao') {
-            filtered = filtered.filter(f => f.rating === 3);
-        } else if (ratingFilter === '1–2 sao') {
-            filtered = filtered.filter(f => f.rating <= 2);
+            EventQRApi.showToast('Đã gửi phản hồi thành công!', 'success');
+            updateSummaryCards(allFeedbacks);
+            applyFilters();
+            selectFeedbackItem(currentSelectedFeedback.feedbackId);
+        } catch (err) {
+            EventQRApi.showToast(err.message || 'Không thể gửi phản hồi', 'error');
         }
     }
-    
-    // Filter by search term
-    if (searchTerm) {
-        const term = searchTerm.toLowerCase();
-        filtered = filtered.filter(f => {
-            const userName = (f.userName || '').toLowerCase();
-            const comment = (f.comment || '').toLowerCase();
-            return userName.includes(term) || comment.includes(term);
-        });
-    }
-    
-    // Re-render
-    renderFeedbacks(filtered);
-    updateSummaryCards(filtered);
-}
 
-/**
- * Populate event filter dropdown
- */
-function populateEventFilter(feedbacks) {
-    const eventFilter = document.querySelector('.af-filters .af-select:first-of-type');
-    if (!eventFilter) return;
-    
-    // Get unique event names
-    const eventNames = [...new Set(feedbacks.map(f => f.eventTitle).filter(Boolean))];
-    
-    // Keep "Tất cả sự kiện" option
-    const firstOption = eventFilter.querySelector('option');
-    eventFilter.innerHTML = '';
-    if (firstOption) {
-        eventFilter.appendChild(firstOption);
+    async function exportEventFeedbackPdf() {
+        if (!currentSelectedFeedback || !currentSelectedFeedback.eventId) {
+            EventQRApi.showToast('Vui lòng chọn một đánh giá thuộc sự kiện cần xuất PDF', 'warning');
+            return;
+        }
+        try {
+            const eventId = currentSelectedFeedback.eventId;
+            const blob = await EventQRApi.request(`/feedback/admin/event/${eventId}/export-pdf`, {
+                method: 'GET',
+                responseType: 'blob'
+            });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `feedback_event_${eventId}.pdf`;
+            link.click();
+            URL.revokeObjectURL(link.href);
+        } catch (err) {
+            EventQRApi.showToast(err.message || 'Không thể xuất file PDF', 'error');
+        }
     }
-    
-    // Add event options
-    eventNames.forEach(name => {
-        const option = document.createElement('option');
-        option.value = name;
-        option.textContent = name;
-        eventFilter.appendChild(option);
-    });
-}
 
-/**
- * Update summary cards
- */
-function updateSummaryCards(feedbacks) {
-    if (feedbacks.length === 0) {
-        // Reset to default
-        updateSummaryCard(0, '4.8', 'Trên 245 feedback');
-        updateSummaryCard(1, '12', 'So với hôm qua: +3');
-        updateSummaryCard(2, '82%', '203 feedback 5 sao');
-        return;
-    }
-    
-    // Calculate average rating
-    const totalRating = feedbacks.reduce((sum, f) => sum + (f.rating || 0), 0);
-    const avgRating = (totalRating / feedbacks.length).toFixed(1);
-    
-    // Count feedbacks today
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const todayFeedbacks = feedbacks.filter(f => {
-        const feedbackDate = new Date(f.createdAt);
-        feedbackDate.setHours(0, 0, 0, 0);
-        return feedbackDate.getTime() === today.getTime();
-    });
-    
-    // Count 5-star feedbacks
-    const fiveStarFeedbacks = feedbacks.filter(f => f.rating === 5);
-    const fiveStarPercentage = Math.round((fiveStarFeedbacks.length / feedbacks.length) * 100);
-    
-    // Update cards
-    updateSummaryCard(0, avgRating, `Trên ${feedbacks.length} feedback`);
-    updateSummaryCard(1, todayFeedbacks.length.toString(), 'Hôm nay');
-    updateSummaryCard(2, `${fiveStarPercentage}%`, `${fiveStarFeedbacks.length} feedback 5 sao`);
-}
-
-/**
- * Update a summary card
- */
-function updateSummaryCard(index, value, subtitle) {
-    const cards = document.querySelectorAll('.af-card');
-    if (cards[index]) {
-        const h3 = cards[index].querySelector('h3');
-        const span = cards[index].querySelector('span');
-        if (h3) h3.textContent = value;
-        if (span) span.textContent = subtitle;
-    }
-}
-
-/**
- * Export all feedbacks
- */
-function exportAllFeedbacks() {
-    if (allFeedbacks.length === 0) {
-        alert('Không có feedback nào để xuất');
-        return;
-    }
-    
-    exportToCSV(allFeedbacks, 'all_feedbacks');
-}
-
-/**
- * Export single feedback
- */
-function exportSingleFeedback() {
-    if (!currentSelectedFeedback) {
-        alert('Vui lòng chọn một feedback để xuất');
-        return;
-    }
-    
-    exportToCSV([currentSelectedFeedback], `feedback_${currentSelectedFeedback.feedbackId}`);
-}
-
-/**
- * Export to CSV
- */
-function exportToCSV(feedbacks, filename) {
-    // CSV header
-    const headers = ['Event ID', 'Event Name', 'User Name', 'Rating', 'Comment', 'Reply', 'Created At', 'Reply At'];
-    
-    // CSV rows
-    const rows = feedbacks.map(f => {
-        return [
-            f.eventId || '',
+    function exportFeedbacksCsv(list, filenamePrefix) {
+        if (!list || !list.length) {
+            EventQRApi.showToast('Không có dữ liệu đánh giá để xuất CSV', 'warning');
+            return;
+        }
+        const headers = ['Feedback ID', 'Su Kien', 'Nguoi Dung', 'So Sao', 'Noi Dung', 'Phan Hoi BTC', 'Thoi Gian'];
+        const rows = list.map((f) => [
+            f.feedbackId || '',
             f.eventTitle || '',
             f.userName || '',
             f.rating || '',
-            (f.comment || '').replace(/"/g, '""'), // Escape quotes
-            (f.organizerReply || '').replace(/"/g, '""'),
-            formatDateTime(f.createdAt),
-            f.organizerReplyAt ? formatDateTime(f.organizerReplyAt) : ''
-        ];
-    });
-    
-    // Combine
-    const csvContent = [
-        headers.join(','),
-        ...rows.map(row => row.map(cell => `"${cell}"`).join(','))
-    ].join('\n');
-    
-    // Create blob and download
-    const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    const url = URL.createObjectURL(blob);
-    link.setAttribute('href', url);
-    link.setAttribute('download', `${filename}_${new Date().toISOString().split('T')[0]}.csv`);
-    link.style.visibility = 'hidden';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-}
-
-/**
- * Format datetime
- */
-function formatDateTime(dateString) {
-    if (!dateString) return 'N/A';
-    try {
-        const date = new Date(dateString);
-        return date.toLocaleString('vi-VN', {
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-            hour: '2-digit',
-            minute: '2-digit'
-        });
-    } catch (e) {
-        return dateString;
+            f.comment || '',
+            f.organizerReply || '',
+            f.createdAt || ''
+        ]);
+        const csv =
+            '\uFEFF' +
+            [headers, ...rows]
+                .map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
+                .join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `${filenamePrefix}_${new Date().toISOString().slice(0, 10)}.csv`;
+        link.click();
+        URL.revokeObjectURL(link.href);
     }
-}
 
-/**
- * Escape HTML to prevent XSS
- */
-function escapeHtml(text) {
-    if (!text) return '';
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
-
-/**
- * Get current user from localStorage
- */
-function getCurrentUser() {
-    try {
-        const userStr = localStorage.getItem('currentUser');
-        if (!userStr) return null;
-        return JSON.parse(userStr);
-    } catch (e) {
-        console.error('Error parsing user data:', e);
-        return null;
+    function setText(id, val) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
     }
-}
 
-/**
- * Redirect to home
- */
-function redirectToHome() {
-    window.location.href = '../../index.html';
-}
-
+    global.loadFeedbacks = loadFeedbacks;
+    global.selectFeedbackItem = selectFeedbackItem;
+    global.editReply = editReply;
+    global.cancelReply = cancelReply;
+    global.submitReply = submitReply;
+    global.exportEventFeedbackPdf = exportEventFeedbackPdf;
+})(typeof window !== 'undefined' ? window : globalThis);

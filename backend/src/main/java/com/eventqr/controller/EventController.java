@@ -2,6 +2,7 @@ package com.eventqr.controller;
 
 import com.eventqr.dto.EventRequest;
 import com.eventqr.model.Event;
+import com.eventqr.security.SecurityUtils;
 import com.eventqr.service.EventService;
 import com.eventqr.service.EventServiceImpl;
 import com.eventqr.util.ImageUrlConverter;
@@ -9,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -17,26 +19,36 @@ import java.util.Map;
 @RequestMapping("/api/events")
 public class EventController {
 
+    private final EventService eventService;
+
     @Autowired
-    private EventService eventService;
+    public EventController(EventService eventService) {
+        this.eventService = eventService;
+    }
 
     @PostMapping
     public ResponseEntity<?> createEvent(
             @ModelAttribute EventRequest eventRequest,
             @RequestHeader(value = "X-Organizer-Id", required = false) Long organizerIdHeader,
-            @RequestParam(value = "organizerId", required = false) Long organizerIdParam) {
+            @RequestParam(value = "organizerId", required = false) Long organizerIdParam
+    ) {
         try {
-            if (eventRequest.getTitle() == null || eventRequest.getEventDate() == null || eventRequest.getLocation() == null) {
-                 return new ResponseEntity<>("Vui lòng cung cấp đầy đủ thông tin bắt buộc.", HttpStatus.BAD_REQUEST);
+            if (eventRequest.getTitle() == null || eventRequest.getTitle().isBlank()
+                    || eventRequest.getEventDate() == null
+                    || eventRequest.getLocation() == null || eventRequest.getLocation().isBlank()) {
+                return new ResponseEntity<>("Vui lòng cung cấp đầy đủ thông tin bắt buộc.", HttpStatus.BAD_REQUEST);
             }
 
-            Long organizerId = organizerIdHeader != null ? organizerIdHeader :
-                              (organizerIdParam != null ? organizerIdParam : eventRequest.getOrganizerId());
+            Long organizerId = SecurityUtils.resolveOrganizerId(
+                    organizerIdHeader,
+                    organizerIdParam,
+                    eventRequest.getOrganizerId()
+            );
 
             if (organizerId == null) {
                 return new ResponseEntity<>(
-                    Map.of("success", false, "message", "Thiếu thông tin organizerId. Vui lòng đăng nhập lại."),
-                    HttpStatus.BAD_REQUEST
+                        Map.of("success", false, "message", "Thiếu thông tin organizerId. Vui lòng đăng nhập lại."),
+                        HttpStatus.BAD_REQUEST
                 );
             }
 
@@ -45,10 +57,15 @@ public class EventController {
             prepareEventForResponse(createdEvent, LocalDateTime.now());
 
             return new ResponseEntity<>(createdEvent, HttpStatus.CREATED);
+        } catch (IllegalArgumentException e) {
+            return new ResponseEntity<>(
+                    Map.of("success", false, "message", e.getMessage()),
+                    HttpStatus.BAD_REQUEST
+            );
         } catch (Exception e) {
             return new ResponseEntity<>(
-                Map.of("success", false, "message", "Lỗi khi tạo sự kiện: " + e.getMessage()),
-                HttpStatus.INTERNAL_SERVER_ERROR
+                    Map.of("success", false, "message", "Lỗi khi tạo sự kiện: " + e.getMessage()),
+                    HttpStatus.INTERNAL_SERVER_ERROR
             );
         }
     }
@@ -58,9 +75,14 @@ public class EventController {
             @PathVariable Long id,
             @ModelAttribute EventRequest eventRequest,
             @RequestHeader(value = "X-Organizer-Id", required = false) Long organizerIdHeader,
-            @RequestParam(value = "organizerId", required = false) Long organizerIdParam) {
+            @RequestParam(value = "organizerId", required = false) Long organizerIdParam
+    ) {
         try {
-            Long organizerId = organizerIdHeader != null ? organizerIdHeader : organizerIdParam;
+            Long organizerId = SecurityUtils.resolveOrganizerId(
+                    organizerIdHeader,
+                    organizerIdParam,
+                    eventRequest.getOrganizerId()
+            );
             if (organizerId == null) {
                 return new ResponseEntity<>("Thiếu thông tin organizerId", HttpStatus.BAD_REQUEST);
             }
@@ -71,6 +93,8 @@ public class EventController {
             return new ResponseEntity<>(updatedEvent, HttpStatus.OK);
         } catch (IllegalStateException e) {
             return new ResponseEntity<>(e.getMessage(), HttpStatus.FORBIDDEN);
+        } catch (IllegalArgumentException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
         } catch (RuntimeException e) {
             return new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND);
         } catch (Exception e) {
@@ -78,11 +102,38 @@ public class EventController {
         }
     }
 
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> deleteEvent(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-Organizer-Id", required = false) Long organizerIdHeader,
+            @RequestParam(value = "organizerId", required = false) Long organizerIdParam
+    ) {
+        try {
+            Long organizerId = SecurityUtils.resolveOrganizerId(organizerIdHeader, organizerIdParam);
+            if (organizerId == null) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("success", false, "message", "Thiếu thông tin organizerId"));
+            }
+            eventService.deleteEvent(id, organizerId);
+            return ResponseEntity.ok(Map.of("success", true, "message", "Đã xóa sự kiện thành công"));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("success", false, "message", e.getMessage()));
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("success", false, "message", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("success", false, "message", "Lỗi khi xóa sự kiện: " + e.getMessage()));
+        }
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<?> getEventById(
             @PathVariable Long id,
             @RequestHeader(value = "X-Organizer-Id", required = false) Long organizerIdHeader,
-            @RequestParam(value = "organizerId", required = false) Long organizerIdParam) {
+            @RequestParam(value = "organizerId", required = false) Long organizerIdParam
+    ) {
         try {
             Event event = eventService.getEventById(id);
             prepareEventForResponse(event, LocalDateTime.now());
@@ -90,8 +141,8 @@ public class EventController {
             Long organizerId = organizerIdHeader != null ? organizerIdHeader : organizerIdParam;
             if (organizerId != null && !event.getOrganizerId().equals(organizerId)) {
                 return new ResponseEntity<>(
-                    Map.of("success", false, "message", "Bạn không có quyền xem sự kiện này"),
-                    HttpStatus.FORBIDDEN
+                        Map.of("success", false, "message", "Bạn không có quyền xem sự kiện này"),
+                        HttpStatus.FORBIDDEN
                 );
             }
 
@@ -99,7 +150,10 @@ public class EventController {
         } catch (RuntimeException e) {
             return new ResponseEntity<>(Map.of("success", false, "message", e.getMessage()), HttpStatus.NOT_FOUND);
         } catch (Exception e) {
-            return new ResponseEntity<>(Map.of("success", false, "message", "Lỗi khi lấy thông tin sự kiện: " + e.getMessage()), HttpStatus.INTERNAL_SERVER_ERROR);
+            return new ResponseEntity<>(
+                    Map.of("success", false, "message", "Lỗi khi lấy thông tin sự kiện: " + e.getMessage()),
+                    HttpStatus.INTERNAL_SERVER_ERROR
+            );
         }
     }
 
@@ -118,11 +172,15 @@ public class EventController {
     @GetMapping("/my-events")
     public ResponseEntity<?> getMyEvents(
             @RequestHeader(value = "X-Organizer-Id", required = false) Long organizerIdHeader,
-            @RequestParam(value = "organizerId", required = false) Long organizerIdParam) {
+            @RequestParam(value = "organizerId", required = false) Long organizerIdParam
+    ) {
         try {
-            Long organizerId = organizerIdHeader != null ? organizerIdHeader : organizerIdParam;
+            Long organizerId = SecurityUtils.resolveOrganizerId(organizerIdHeader, organizerIdParam);
             if (organizerId == null) {
-                return new ResponseEntity<>(Map.of("success", false, "message", "Thiếu thông tin organizerId"), HttpStatus.BAD_REQUEST);
+                return new ResponseEntity<>(
+                        Map.of("success", false, "message", "Thiếu thông tin organizerId"),
+                        HttpStatus.BAD_REQUEST
+                );
             }
 
             List<Event> events = eventService.findByOrganizerId(organizerId);
@@ -131,19 +189,18 @@ public class EventController {
 
             return new ResponseEntity<>(events, HttpStatus.OK);
         } catch (Exception e) {
-            return new ResponseEntity<>(Map.of("success", false, "message", "Lỗi khi lấy danh sách sự kiện: " + e.getMessage()), HttpStatus.INTERNAL_SERVER_ERROR);
-        }
-    }
-
-    private void convertImageUrlToApiUrl(Event event) {
-        String convertedUrl = ImageUrlConverter.convertToAccessibleUrl(event.getImageUrl());
-        if (convertedUrl != null) {
-            event.setImageUrl(convertedUrl);
+            return new ResponseEntity<>(
+                    Map.of("success", false, "message", "Lỗi khi lấy danh sách sự kiện: " + e.getMessage()),
+                    HttpStatus.INTERNAL_SERVER_ERROR
+            );
         }
     }
 
     private void prepareEventForResponse(Event event, LocalDateTime now) {
         EventServiceImpl.updateEventStatus(event, now);
-        convertImageUrlToApiUrl(event);
+        String convertedUrl = ImageUrlConverter.convertToAccessibleUrl(event.getImageUrl());
+        if (convertedUrl != null) {
+            event.setImageUrl(convertedUrl);
+        }
     }
 }

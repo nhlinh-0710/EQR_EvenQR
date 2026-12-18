@@ -15,21 +15,34 @@ public class UserTicketResponse {
     private String ticketType;
     private LocalDateTime registeredAt;
     private String phone;
+    private String attendeeName;
+    private String attendeeEmail;
+    private String qrToken;
+    private String ticketCode;
+    private Boolean checkedIn = false;
 
     @JsonProperty("eventStatus")
-    private String eventStatus; // Status của sự kiện (DRAFT, UPCOMING, ONGOING, COMPLETED, CANCELLED)
+    private String eventStatus;
 
     @JsonProperty("cancelled")
-    private Boolean cancelled; // Vé có bị user hủy không (dùng cancelled thay vì isCancelled để tránh Jackson bỏ prefix "is")
+    private Boolean cancelled;
 
     public UserTicketResponse() {
     }
 
-    public UserTicketResponse(Long ticketId, Long eventId, String eventTitle,
-            String location, String imageUrl,
-            LocalDateTime startTime, LocalDateTime endTime,
-            String ticketType, LocalDateTime registeredAt,
-            String eventStatus, Boolean cancelled) {
+    public UserTicketResponse(
+            Long ticketId,
+            Long eventId,
+            String eventTitle,
+            String location,
+            String imageUrl,
+            LocalDateTime startTime,
+            LocalDateTime endTime,
+            String ticketType,
+            LocalDateTime registeredAt,
+            String eventStatus,
+            Boolean cancelled
+    ) {
         this.ticketId = ticketId;
         this.eventId = eventId;
         this.eventTitle = eventTitle;
@@ -43,109 +56,57 @@ public class UserTicketResponse {
         this.cancelled = cancelled;
     }
 
-    // Getter + Setter (giữ vậy là đủ)
-    public Long getTicketId() {
-        return ticketId;
-    }
+    public Long getTicketId() { return ticketId; }
+    public void setTicketId(Long ticketId) { this.ticketId = ticketId; }
 
-    public void setTicketId(Long ticketId) {
-        this.ticketId = ticketId;
-    }
+    public Long getEventId() { return eventId; }
+    public void setEventId(Long eventId) { this.eventId = eventId; }
 
-    public Long getEventId() {
-        return eventId;
-    }
+    public String getEventTitle() { return eventTitle; }
+    public void setEventTitle(String eventTitle) { this.eventTitle = eventTitle; }
 
-    public void setEventId(Long eventId) {
-        this.eventId = eventId;
-    }
+    public String getLocation() { return location; }
+    public void setLocation(String location) { this.location = location; }
 
-    public String getEventTitle() {
-        return eventTitle;
-    }
+    public String getImageUrl() { return imageUrl; }
+    public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
 
-    public void setEventTitle(String eventTitle) {
-        this.eventTitle = eventTitle;
-    }
+    public LocalDateTime getStartTime() { return startTime; }
+    public void setStartTime(LocalDateTime startTime) { this.startTime = startTime; }
 
-    public String getLocation() {
-        return location;
-    }
+    public LocalDateTime getEndTime() { return endTime; }
+    public void setEndTime(LocalDateTime endTime) { this.endTime = endTime; }
 
-    public void setLocation(String location) {
-        this.location = location;
-    }
+    public String getTicketType() { return ticketType; }
+    public void setTicketType(String ticketType) { this.ticketType = ticketType; }
 
-    public String getImageUrl() {
-        return imageUrl;
-    }
+    public LocalDateTime getRegisteredAt() { return registeredAt; }
+    public void setRegisteredAt(LocalDateTime registeredAt) { this.registeredAt = registeredAt; }
 
-    public void setImageUrl(String imageUrl) {
-        this.imageUrl = imageUrl;
-    }
+    public String getEventStatus() { return eventStatus; }
+    public void setEventStatus(String eventStatus) { this.eventStatus = eventStatus; }
 
-    public LocalDateTime getStartTime() {
-        return startTime;
-    }
+    public Boolean getCancelled() { return cancelled; }
+    public void setCancelled(Boolean cancelled) { this.cancelled = cancelled; }
 
-    public void setStartTime(LocalDateTime startTime) {
-        this.startTime = startTime;
-    }
+    public String getPhone() { return phone; }
+    public void setPhone(String phone) { this.phone = phone; }
 
-    public LocalDateTime getEndTime() {
-        return endTime;
-    }
+    public String getAttendeeName() { return attendeeName; }
+    public void setAttendeeName(String attendeeName) { this.attendeeName = attendeeName; }
 
-    public void setEndTime(LocalDateTime endTime) {
-        this.endTime = endTime;
-    }
+    public String getAttendeeEmail() { return attendeeEmail; }
+    public void setAttendeeEmail(String attendeeEmail) { this.attendeeEmail = attendeeEmail; }
 
-    public String getTicketType() {
-        return ticketType;
-    }
+    public String getQrToken() { return qrToken; }
+    public void setQrToken(String qrToken) { this.qrToken = qrToken; }
 
-    public void setTicketType(String ticketType) {
-        this.ticketType = ticketType;
-    }
+    public String getTicketCode() { return ticketCode; }
+    public void setTicketCode(String ticketCode) { this.ticketCode = ticketCode; }
 
-    public LocalDateTime getRegisteredAt() {
-        return registeredAt;
-    }
+    public Boolean getCheckedIn() { return checkedIn; }
+    public void setCheckedIn(Boolean checkedIn) { this.checkedIn = checkedIn; }
 
-    public void setRegisteredAt(LocalDateTime registeredAt) {
-        this.registeredAt = registeredAt;
-    }
-
-    public String getEventStatus() {
-        return eventStatus;
-    }
-
-    public void setEventStatus(String eventStatus) {
-        this.eventStatus = eventStatus;
-    }
-
-    public Boolean getCancelled() {
-        return cancelled;
-    }
-
-    public void setCancelled(Boolean cancelled) {
-        this.cancelled = cancelled;
-    }
-
-    public String getPhone() {
-        return phone;
-    }
-
-    public void setPhone(String phone) {
-        this.phone = phone;
-    }
-
-    // Alias cho compatibility
-    public Boolean getIsCancelled() {
-        return cancelled;
-    }
-
-    public void setIsCancelled(Boolean isCancelled) {
-        this.cancelled = isCancelled;
-    }
+    public Boolean getIsCancelled() { return cancelled; }
+    public void setIsCancelled(Boolean isCancelled) { this.cancelled = isCancelled; }
 }

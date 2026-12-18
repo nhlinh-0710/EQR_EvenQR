@@ -3,6 +3,7 @@ package com.eventqr.controller;
 import com.eventqr.dto.EventRegisterRequest;
 import com.eventqr.dto.UserTicketResponse;
 import com.eventqr.model.EventTicket;
+import com.eventqr.security.SecurityUtils;
 import com.eventqr.service.EventRegistrationService;
 import com.eventqr.util.ImageUrlConverter;
 import org.springframework.http.ResponseEntity;
@@ -21,15 +22,13 @@ public class EventRegistrationController {
         this.service = service;
     }
 
-    // ==========================
-    // POST /api/events/register
-    // ==========================
-    // LINH
     @PostMapping("/events/register")
     public ResponseEntity<?> register(@RequestBody EventRegisterRequest req) {
         try {
+            if (req != null) {
+                req.setUserId(SecurityUtils.resolveUserId(req.getUserId()));
+            }
             EventTicket ticket = service.register(req);
-
             return ResponseEntity.ok(Map.of(
                     "success", true,
                     "ticketId", ticket.getTicketId(),
@@ -38,40 +37,34 @@ public class EventRegistrationController {
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of(
                     "success", false,
-                    "message", e.getMessage()
+                    "message", e.getMessage() != null ? e.getMessage() : "Đăng ký thất bại"
             ));
         }
     }
-    // LINH
 
-    // ==========================
-    // GET /api/user/{userId}/tickets
-    // ==========================
     @GetMapping("/user/{userId}/tickets")
     public ResponseEntity<?> getTickets(@PathVariable Long userId) {
-        List<UserTicketResponse> tickets = service.getTicketsOfUser(userId);
-        
-        // Convert image URLs cho tất cả tickets
+        Long resolvedUserId = SecurityUtils.resolveUserId(userId);
+        List<UserTicketResponse> tickets = service.getTicketsOfUser(resolvedUserId);
+
         tickets.forEach(ticket -> {
             String convertedUrl = ImageUrlConverter.convertToAccessibleUrl(ticket.getImageUrl());
             if (convertedUrl != null) {
                 ticket.setImageUrl(convertedUrl);
             }
         });
-        
+
         return ResponseEntity.ok(tickets);
     }
 
-    // ==========================
-    // DELETE /api/user/{userId}/tickets/{ticketId}
-    // ==========================
     @DeleteMapping("/user/{userId}/tickets/{ticketId}")
     public ResponseEntity<?> cancelTicket(
             @PathVariable Long userId,
             @PathVariable Long ticketId
     ) {
         try {
-            service.cancelTicket(userId, ticketId);
+            Long resolvedUserId = SecurityUtils.resolveUserId(userId);
+            service.cancelTicket(resolvedUserId, ticketId);
             return ResponseEntity.ok(Map.of(
                     "success", true,
                     "message", "Hủy vé thành công!"
@@ -79,7 +72,7 @@ public class EventRegistrationController {
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of(
                     "success", false,
-                    "message", e.getMessage()
+                    "message", e.getMessage() != null ? e.getMessage() : "Hủy vé thất bại"
             ));
         }
     }
