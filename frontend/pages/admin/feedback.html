@@ -5,82 +5,86 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Quản Lý Đánh Giá - EventQR</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../../css/admin/dashboard.css">
-    <link rel="stylesheet" href="../../css/admin/feedback.css">
     <link rel="stylesheet" href="../../css/design-system.css">
+    <link rel="stylesheet" href="../../css/layout.css">
+    <link rel="stylesheet" href="../../css/admin/feedback.css">
     <link rel="stylesheet" href="../../css/chatbot.css">
 </head>
 
 <body>
-    <div class="sidebar">
+    <a href="#mainContent" class="skip-link">Chuyển đến nội dung chính</a>
+
+    <aside class="sidebar" aria-label="Điều hướng chính">
         <div class="sidebar-header">
             <div class="logo">
-                <i class="fas fa-qrcode"></i>
+                <i class="fas fa-qrcode" aria-hidden="true"></i>
                 <span>EventQR</span>
             </div>
-            <button class="sidebar-toggle" id="sidebarToggle">
-                <i class="fas fa-bars"></i>
+            <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-label="Thu gọn thanh điều hướng" aria-expanded="true">
+                <i class="fas fa-bars" aria-hidden="true"></i>
             </button>
         </div>
 
-        <div class="sidebar-menu">
+        <nav class="sidebar-menu" aria-label="Danh mục Ban tổ chức">
             <a href="index.html" class="menu-link">
-                <i class="fas fa-tachometer-alt"></i>
+                <i class="fas fa-tachometer-alt" aria-hidden="true"></i>
                 <span>Tổng Quan</span>
             </a>
             <a href="events.html" class="menu-link">
-                <i class="fas fa-calendar-check"></i>
+                <i class="fas fa-calendar-check" aria-hidden="true"></i>
                 <span>Sự Kiện Của Tôi</span>
             </a>
             <a href="create_event.html" class="menu-link">
-                <i class="fas fa-plus-circle"></i>
+                <i class="fas fa-plus-circle" aria-hidden="true"></i>
                 <span>Tạo Sự Kiện</span>
             </a>
             <a href="qr.html" class="menu-link">
-                <i class="fas fa-qrcode"></i>
+                <i class="fas fa-qrcode" aria-hidden="true"></i>
                 <span>QR Check-in</span>
             </a>
             <a href="static.html" class="menu-link">
-                <i class="fas fa-chart-bar"></i>
+                <i class="fas fa-chart-bar" aria-hidden="true"></i>
                 <span>Thống Kê</span>
             </a>
-            <a href="feedback.html" class="menu-link active">
-                <i class="fas fa-comments"></i>
+            <a href="feedback.html" class="menu-link active" aria-current="page">
+                <i class="fas fa-comments" aria-hidden="true"></i>
                 <span>Đánh Giá</span>
             </a>
             <a href="profile.html" class="menu-link">
-                <i class="fas fa-user-cog"></i>
+                <i class="fas fa-user-cog" aria-hidden="true"></i>
                 <span>Hồ Sơ</span>
             </a>
-        </div>
+        </nav>
         <div class="sidebar-footer">
-            <button class="logout-btn" onclick="handleLogout()">
-                <i class="fas fa-sign-out-alt"></i>
+            <button type="button" class="logout-btn" onclick="handleLogout()">
+                <i class="fas fa-sign-out-alt" aria-hidden="true"></i>
                 <span>Đăng Xuất</span>
             </button>
         </div>
-    </div>
+    </aside>
 
     <div class="main-content">
         <header class="header">
             <div class="header-left">
-                <button class="mobile-menu-btn" id="mobileMenuBtn">
-                    <i class="fas fa-bars"></i>
+                <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Mở menu điều hướng" aria-expanded="false">
+                    <i class="fas fa-bars" aria-hidden="true"></i>
                 </button>
                 <h1 id="pageTitle">Đánh Giá Sự Kiện</h1>
             </div>
             <div class="header-right">
                 <div class="notifications">
-                    <button class="notification-btn" id="notificationBtn" onclick="toggleNotificationPanel()">
-                        <i class="fas fa-bell"></i>
+                    <button type="button" class="notification-btn" id="notificationBtn" onclick="toggleNotificationPanel()" aria-label="Xem thông báo" aria-expanded="false">
+                        <i class="fas fa-bell" aria-hidden="true"></i>
                         <span class="notification-badge" id="notification-badge" style="display: none;">0</span>
                     </button>
-                    <div class="notification-panel" id="notificationPanel">
+                    <div class="notification-panel" id="notificationPanel" role="region" aria-label="Danh sách thông báo">
                         <div class="notification-header">
                             <h3>Thông báo</h3>
-                            <button class="mark-all-read-btn" onclick="markAllNotificationsAsRead()">
+                            <button type="button" class="mark-all-read-btn" onclick="markAllNotificationsAsRead()">
                                 Đánh dấu tất cả đã đọc
                             </button>
                         </div>
@@ -89,139 +93,147 @@
                         </div>
                     </div>
                 </div>
-                <a href="profile.html" class="user-profile" style="text-decoration: none; color: inherit;">
-                    <div class="avatar-placeholder" id="userAvatar">O</div>
+                <a href="profile.html" class="user-profile">
+                    <div class="avatar-placeholder" id="userAvatar" aria-hidden="true">O</div>
                     <span class="user-name" id="userName">Ban tổ chức</span>
                 </a>
             </div>
         </header>
 
-        <section id="admin-feedback-section" class="content-section active" style="display: block;">
-            <div class="admin-feedback-wrapper">
+        <main id="mainContent" class="main-body">
+            <section id="admin-feedback-section" class="content-section active">
+                <div class="admin-feedback-wrapper">
 
-                <div class="af-header">
-                    <div>
-                        <h2>Đánh Giá Từ Người Tham Dự</h2>
-                        <p>Theo dõi mức độ hài lòng, phản hồi trực tiếp và xuất báo cáo PDF/CSV</p>
-                    </div>
-                    <div class="af-filters">
-                        <select class="af-select" id="afEventFilter">
-                            <option value="">Tất cả sự kiện</option>
-                        </select>
-
-                        <select class="af-select" id="afRatingFilter">
-                            <option value="">Tất cả mức sao</option>
-                            <option value="5">5 sao</option>
-                            <option value="4">4 sao</option>
-                            <option value="3">3 sao</option>
-                            <option value="1-2">1–2 sao</option>
-                        </select>
-
-                        <div class="af-search">
-                            <i class="fas fa-search"></i>
-                            <input type="text" id="afSearchInput" placeholder="Tìm người dùng / nội dung...">
+                    <div class="af-header">
+                        <div>
+                            <h2>Đánh Giá Từ Người Tham Dự</h2>
+                            <p>Theo dõi mức độ hài lòng, phản hồi trực tiếp và xuất báo cáo PDF/CSV</p>
                         </div>
-                    </div>
-                </div>
+                        <div class="af-filters">
+                            <label for="afEventFilter" class="sr-only">Lọc theo sự kiện</label>
+                            <select class="af-select" id="afEventFilter">
+                                <option value="">Tất cả sự kiện</option>
+                            </select>
 
-                <div class="af-summary">
-                    <div class="af-card">
-                        <p>Điểm trung bình</p>
-                        <h3 id="afAvgRating">0.0</h3>
-                        <span id="afTotalCount">Trên 0 đánh giá</span>
-                    </div>
-                    <div class="af-card">
-                        <p>Đánh giá hôm nay</p>
-                        <h3 id="afTodayCount">0</h3>
-                        <span id="afRepliedCount">Đã phản hồi: 0</span>
-                    </div>
-                    <div class="af-card">
-                        <p>Tỷ lệ 5 sao</p>
-                        <h3 id="afFiveStarRate">0%</h3>
-                        <span id="afFiveStarCount">0 đánh giá 5 sao</span>
-                    </div>
-                </div>
+                            <label for="afRatingFilter" class="sr-only">Lọc theo mức sao</label>
+                            <select class="af-select" id="afRatingFilter">
+                                <option value="">Tất cả mức sao</option>
+                                <option value="5">5 sao</option>
+                                <option value="4">4 sao</option>
+                                <option value="3">3 sao</option>
+                                <option value="1-2">1–2 sao</option>
+                            </select>
 
-                <div class="af-main">
-                    <div class="af-feedback-container">
-                        <div class="af-table-header">
-                            <h3>Danh sách đánh giá theo sự kiện</h3>
-                            <div class="af-header-actions">
-                                <button class="af-export-btn-small" id="exportAllBtn" title="Xuất toàn bộ ra CSV">
-                                    <i class="fas fa-file-csv"></i>
-                                </button>
+                            <div class="af-search">
+                                <i class="fas fa-search" aria-hidden="true"></i>
+                                <label for="afSearchInput" class="sr-only">Tìm kiếm đánh giá</label>
+                                <input type="text" id="afSearchInput" placeholder="Tìm người dùng / nội dung...">
                             </div>
                         </div>
+                    </div>
 
-                        <div id="af-feedback-groups" class="af-feedback-groups"></div>
-
-                        <div id="af-empty-state" class="af-empty-state" style="display: none;">
-                            <i class="fas fa-comments" style="font-size: 44px; color: #cbd5e1; margin-bottom: 14px;"></i>
-                            <p style="color: #475569; font-size: 16px; font-weight: 600;">Chưa có đánh giá nào</p>
-                            <p style="color: #94a3b8; font-size: 13.5px; margin-top: 6px;">Đánh giá sẽ hiển thị sau khi sự kiện kết thúc và người tham dự gửi phản hồi.</p>
+                    <div class="af-summary">
+                        <div class="af-card">
+                            <p>Điểm trung bình</p>
+                            <h3 id="afAvgRating" class="tabular-nums">0.0</h3>
+                            <span id="afTotalCount">Trên 0 đánh giá</span>
+                        </div>
+                        <div class="af-card">
+                            <p>Đánh giá hôm nay</p>
+                            <h3 id="afTodayCount" class="tabular-nums">0</h3>
+                            <span id="afRepliedCount">Đã phản hồi: 0</span>
+                        </div>
+                        <div class="af-card">
+                            <p>Tỷ lệ 5 sao</p>
+                            <h3 id="afFiveStarRate" class="tabular-nums">0%</h3>
+                            <span id="afFiveStarCount">0 đánh giá 5 sao</span>
                         </div>
                     </div>
 
-                    <aside class="af-side">
-                        <h3>Chi tiết & Phản hồi</h3>
-                        <div id="af-side-content" class="af-side-content-wrapper">
-                            <div class="af-side-placeholder">
-                                <i class="fas fa-mouse-pointer" style="font-size: 28px; color: #cbd5e1; margin-bottom: 10px;"></i>
-                                <p style="color: #94a3b8; font-size: 14px;">Chọn một đánh giá bên trái để xem và phản hồi</p>
-                            </div>
-                        </div>
-
-                        <div id="af-side-details" style="display: none;">
-                            <div class="af-side-box">
-                                <p class="af-side-event" id="side-event-name">-</p>
-                                <p class="af-side-user"><span id="side-user-name">-</span> · <span id="side-rating">-</span></p>
-                                <p class="af-side-time" id="side-time">-</p>
-                                <p class="af-side-content" id="side-content">-</p>
-                            </div>
-
-                            <div class="af-reply-section">
-                                <h4 class="af-reply-title">
-                                    <i class="fas fa-reply"></i> Phản hồi của Ban tổ chức
-                                </h4>
-                                <div id="af-reply-display" class="af-reply-display" style="display: none;">
-                                    <p class="af-reply-content" id="af-reply-text">-</p>
-                                    <p class="af-reply-time" id="af-reply-time">-</p>
-                                    <button type="button" class="af-edit-reply-btn" onclick="editReply()">
-                                        <i class="fas fa-edit"></i> Sửa phản hồi
+                    <div class="af-main">
+                        <div class="af-feedback-container">
+                            <div class="af-table-header">
+                                <h3>Danh sách đánh giá theo sự kiện</h3>
+                                <div class="af-header-actions">
+                                    <button type="button" class="af-export-btn-small" id="exportAllBtn" title="Xuất toàn bộ ra CSV" aria-label="Xuất toàn bộ đánh giá ra CSV">
+                                        <i class="fas fa-file-csv" aria-hidden="true"></i>
+                                        <span>Xuất CSV</span>
                                     </button>
                                 </div>
-                                <div id="af-reply-form" class="af-reply-form">
-                                    <textarea id="af-reply-input" class="af-reply-textarea" placeholder="Nhập phản hồi chính thức tới người tham dự..." rows="4"></textarea>
-                                    <div class="af-reply-actions">
-                                        <button type="button" class="af-reply-cancel-btn" id="af-reply-cancel" onclick="cancelReply()" style="display: none;">
-                                            Hủy
-                                        </button>
-                                        <button type="button" class="af-reply-submit-btn" onclick="submitReply()">
-                                            <i class="fas fa-paper-plane"></i> Gửi phản hồi
-                                        </button>
-                                    </div>
+                            </div>
+
+                            <div id="af-feedback-groups" class="af-feedback-groups"></div>
+
+                            <div id="af-empty-state" class="af-empty-state" style="display: none;">
+                                <i class="fas fa-comments" aria-hidden="true"></i>
+                                <p class="af-empty-state-title">Chưa có đánh giá nào</p>
+                                <p class="af-empty-state-sub">Đánh giá sẽ hiển thị sau khi sự kiện kết thúc và người tham dự gửi phản hồi.</p>
+                            </div>
+                        </div>
+
+                        <aside class="af-side" aria-label="Chi tiết và phản hồi đánh giá">
+                            <h3>Chi tiết &amp; Phản hồi</h3>
+                            <div id="af-side-content" class="af-side-content-wrapper">
+                                <div class="af-side-placeholder">
+                                    <i class="fas fa-mouse-pointer" aria-hidden="true"></i>
+                                    <p>Chọn một đánh giá bên trái để xem và phản hồi</p>
                                 </div>
                             </div>
 
-                            <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 14px;">
-                                <button type="button" class="af-export-btn" id="exportPdfBtn" onclick="exportEventFeedbackPdf()">
-                                    <i class="fas fa-file-pdf"></i> Xuất báo cáo sự kiện (PDF)
-                                </button>
-                                <button type="button" class="af-export-btn" id="exportSingleBtn" style="background: var(--eqr-surface-subtle); color: var(--eqr-text);">
-                                    <i class="fas fa-file-csv"></i> Xuất báo cáo (CSV)
-                                </button>
+                            <div id="af-side-details" style="display: none;">
+                                <div class="af-side-box">
+                                    <p class="af-side-event" id="side-event-name">-</p>
+                                    <p class="af-side-user"><span id="side-user-name">-</span> · <span id="side-rating">-</span></p>
+                                    <p class="af-side-time" id="side-time">-</p>
+                                    <p class="af-side-content" id="side-content">-</p>
+                                </div>
+
+                                <div class="af-reply-section">
+                                    <h4 class="af-reply-title">
+                                        <i class="fas fa-reply" aria-hidden="true"></i> Phản hồi của Ban tổ chức
+                                    </h4>
+                                    <div id="af-reply-display" class="af-reply-display" style="display: none;">
+                                        <p class="af-reply-content" id="af-reply-text">-</p>
+                                        <p class="af-reply-time" id="af-reply-time">-</p>
+                                        <button type="button" class="af-edit-reply-btn" onclick="editReply()">
+                                            <i class="fas fa-edit" aria-hidden="true"></i> Sửa phản hồi
+                                        </button>
+                                    </div>
+                                    <div id="af-reply-form" class="af-reply-form">
+                                        <label for="af-reply-input" class="sr-only">Nội dung phản hồi</label>
+                                        <textarea id="af-reply-input" class="af-reply-textarea" placeholder="Nhập phản hồi chính thức tới người tham dự..." rows="4"></textarea>
+                                        <div class="af-reply-actions">
+                                            <button type="button" class="af-reply-cancel-btn" id="af-reply-cancel" onclick="cancelReply()" style="display: none;">
+                                                Hủy
+                                            </button>
+                                            <button type="button" class="af-reply-submit-btn" onclick="submitReply()">
+                                                <i class="fas fa-paper-plane" aria-hidden="true"></i> Gửi phản hồi
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="af-export-group">
+                                    <button type="button" class="af-export-btn" id="exportPdfBtn" onclick="exportEventFeedbackPdf()">
+                                        <i class="fas fa-file-pdf" aria-hidden="true"></i> Xuất báo cáo sự kiện (PDF)
+                                    </button>
+                                    <button type="button" class="af-export-btn af-export-btn--secondary" id="exportSingleBtn">
+                                        <i class="fas fa-file-csv" aria-hidden="true"></i> Xuất báo cáo (CSV)
+                                    </button>
+                                </div>
                             </div>
-                        </div>
-                    </aside>
+                        </aside>
+                    </div>
                 </div>
-            </div>
-        </section>
+            </section>
+        </main>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
     <script src="../../js/core/api.js"></script>
     <script src="../../js/core/auth.js"></script>
+    <script src="../../js/core/ui-shell.js"></script>
     <script src="../../js/core/notifications.js"></script>
     <script src="../../js/core/websocket.js"></script>
     <script src="../../js/admin/feedback.js"></script>

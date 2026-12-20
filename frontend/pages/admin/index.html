@@ -5,83 +5,88 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Tổng Quan Ban Tổ Chức - EventQR</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../../css/admin/dashboard.css">
     <link rel="stylesheet" href="../../css/design-system.css">
+    <link rel="stylesheet" href="../../css/layout.css">
+    <link rel="stylesheet" href="../../css/admin/dashboard.css">
     <link rel="stylesheet" href="../../css/chatbot.css">
 </head>
 
 <body>
+    <a href="#mainContent" class="skip-link">Chuyển đến nội dung chính</a>
+
     <!-- Sidebar -->
-    <div class="sidebar">
+    <aside class="sidebar" aria-label="Điều hướng chính">
         <div class="sidebar-header">
             <div class="logo">
-                <i class="fas fa-qrcode"></i>
+                <i class="fas fa-qrcode" aria-hidden="true"></i>
                 <span>EventQR</span>
             </div>
-            <button class="sidebar-toggle" id="sidebarToggle" aria-label="Thu gọn menu">
-                <i class="fas fa-bars"></i>
+            <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-label="Thu gọn thanh điều hướng" aria-expanded="true">
+                <i class="fas fa-bars" aria-hidden="true"></i>
             </button>
         </div>
 
-        <div class="sidebar-menu">
-            <a href="index.html" class="menu-link active">
-                <i class="fas fa-tachometer-alt"></i>
+        <nav class="sidebar-menu" aria-label="Danh mục Ban tổ chức">
+            <a href="index.html" class="menu-link active" aria-current="page">
+                <i class="fas fa-tachometer-alt" aria-hidden="true"></i>
                 <span>Tổng Quan</span>
             </a>
             <a href="events.html" class="menu-link">
-                <i class="fas fa-calendar-check"></i>
+                <i class="fas fa-calendar-check" aria-hidden="true"></i>
                 <span>Sự Kiện Của Tôi</span>
             </a>
             <a href="create_event.html" class="menu-link">
-                <i class="fas fa-plus-circle"></i>
+                <i class="fas fa-plus-circle" aria-hidden="true"></i>
                 <span>Tạo Sự Kiện</span>
             </a>
             <a href="qr.html" class="menu-link">
-                <i class="fas fa-qrcode"></i>
+                <i class="fas fa-qrcode" aria-hidden="true"></i>
                 <span>QR Check-in</span>
             </a>
             <a href="static.html" class="menu-link">
-                <i class="fas fa-chart-bar"></i>
+                <i class="fas fa-chart-bar" aria-hidden="true"></i>
                 <span>Thống Kê</span>
             </a>
             <a href="feedback.html" class="menu-link">
-                <i class="fas fa-comments"></i>
+                <i class="fas fa-comments" aria-hidden="true"></i>
                 <span>Đánh Giá</span>
             </a>
             <a href="profile.html" class="menu-link">
-                <i class="fas fa-user-cog"></i>
+                <i class="fas fa-user-cog" aria-hidden="true"></i>
                 <span>Hồ Sơ</span>
             </a>
-        </div>
+        </nav>
         <div class="sidebar-footer">
-            <button class="logout-btn" onclick="handleLogout()">
-                <i class="fas fa-sign-out-alt"></i>
+            <button type="button" class="logout-btn" onclick="handleLogout()">
+                <i class="fas fa-sign-out-alt" aria-hidden="true"></i>
                 <span>Đăng Xuất</span>
             </button>
         </div>
-    </div>
+    </aside>
 
     <!-- Main Content -->
     <div class="main-content">
         <header class="header">
             <div class="header-left">
-                <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Menu">
-                    <i class="fas fa-bars"></i>
+                <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Mở menu điều hướng" aria-expanded="false">
+                    <i class="fas fa-bars" aria-hidden="true"></i>
                 </button>
                 <h1 id="pageTitle">Tổng Quan</h1>
             </div>
             <div class="header-right">
                 <div class="notifications">
-                    <button class="notification-btn" id="notificationBtn" onclick="toggleNotificationPanel()">
-                        <i class="fas fa-bell"></i>
+                    <button type="button" class="notification-btn" id="notificationBtn" onclick="toggleNotificationPanel()" aria-label="Xem thông báo" aria-expanded="false">
+                        <i class="fas fa-bell" aria-hidden="true"></i>
                         <span class="notification-badge" id="notification-badge" style="display: none;">0</span>
                     </button>
-                    <div class="notification-panel" id="notificationPanel">
+                    <div class="notification-panel" id="notificationPanel" role="region" aria-label="Danh sách thông báo">
                         <div class="notification-header">
                             <h3>Thông báo</h3>
-                            <button class="mark-all-read-btn" onclick="markAllNotificationsAsRead()">
+                            <button type="button" class="mark-all-read-btn" onclick="markAllNotificationsAsRead()">
                                 Đánh dấu tất cả đã đọc
                             </button>
                         </div>
@@ -90,97 +95,100 @@
                         </div>
                     </div>
                 </div>
-                <a href="profile.html" class="user-profile" style="text-decoration: none; color: inherit;">
-                    <div class="avatar-placeholder" id="userAvatar">O</div>
+                <a href="profile.html" class="user-profile">
+                    <div class="avatar-placeholder" id="userAvatar" aria-hidden="true">O</div>
                     <span class="user-name" id="userName">Ban tổ chức</span>
                 </a>
             </div>
         </header>
 
-        <!-- Dashboard Section -->
-        <section id="dashboard-section" class="content-section active">
-            <div class="dashboard-stats">
-                <div class="stat-card">
-                    <div class="stat-icon">
-                        <i class="fas fa-calendar-check"></i>
+        <main id="mainContent" class="main-body">
+            <!-- Dashboard Section -->
+            <section id="dashboard-section" class="content-section active">
+                <div class="dashboard-stats">
+                    <div class="stat-card">
+                        <div class="stat-icon" aria-hidden="true">
+                            <i class="fas fa-calendar-check" aria-hidden="true"></i>
+                        </div>
+                        <div class="stat-info">
+                            <h3 id="statActiveEvents" class="tabular-nums">0</h3>
+                            <p>Sự kiện hoạt động</p>
+                        </div>
                     </div>
-                    <div class="stat-info">
-                        <h3 id="statActiveEvents">0</h3>
-                        <p>Sự kiện hoạt động</p>
+                    <div class="stat-card">
+                        <div class="stat-icon" aria-hidden="true">
+                            <i class="fas fa-ticket-alt" aria-hidden="true"></i>
+                        </div>
+                        <div class="stat-info">
+                            <h3 id="statTicketsIssued" class="tabular-nums">0</h3>
+                            <p>Vé đã phát hành</p>
+                        </div>
                     </div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-icon">
-                        <i class="fas fa-ticket-alt"></i>
+                    <div class="stat-card">
+                        <div class="stat-icon" aria-hidden="true">
+                            <i class="fas fa-user-check" aria-hidden="true"></i>
+                        </div>
+                        <div class="stat-info">
+                            <h3 id="statCheckedIn" class="tabular-nums">0</h3>
+                            <p>Lượt đã Check-in</p>
+                        </div>
                     </div>
-                    <div class="stat-info">
-                        <h3 id="statTicketsIssued">0</h3>
-                        <p>Vé đã phát hành</p>
-                    </div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-icon">
-                        <i class="fas fa-user-check"></i>
-                    </div>
-                    <div class="stat-info">
-                        <h3 id="statCheckedIn">0</h3>
-                        <p>Lượt đã Check-in</p>
-                    </div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-icon">
-                        <i class="fas fa-percentage"></i>
-                    </div>
-                    <div class="stat-info">
-                        <h3 id="statCheckinRate">0%</h3>
-                        <p>Tỷ lệ tham dự</p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="dashboard-content">
-                <div class="recent-events">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-                        <h2 style="margin: 0;">Sự Kiện Gần Đây</h2>
-                        <a href="events.html" style="font-size: 13.5px; color: var(--eqr-primary); text-decoration: none; font-weight: 600;">Xem tất cả →</a>
-                    </div>
-                    <div class="events-list" id="recentEventsList">
-                        <div class="eqr-empty-box">
-                            <i class="fas fa-spinner fa-spin"></i>
-                            <p>Đang tải danh sách sự kiện...</p>
+                    <div class="stat-card">
+                        <div class="stat-icon" aria-hidden="true">
+                            <i class="fas fa-percentage" aria-hidden="true"></i>
+                        </div>
+                        <div class="stat-info">
+                            <h3 id="statCheckinRate" class="tabular-nums">0%</h3>
+                            <p>Tỷ lệ tham dự</p>
                         </div>
                     </div>
                 </div>
 
-                <div class="quick-actions">
-                    <h2>Thao Tác Nhanh</h2>
-                    <div class="action-buttons">
-                        <a href="create_event.html" class="action-btn" style="text-decoration: none;">
-                            <i class="fas fa-plus-circle"></i>
-                            <span>Tạo Sự Kiện Mới</span>
-                        </a>
-                        <a href="events.html" class="action-btn" style="text-decoration: none;">
-                            <i class="fas fa-users"></i>
-                            <span>Quản Lý Sự Kiện & Tham Dự</span>
-                        </a>
-                        <a href="qr.html" class="action-btn" style="text-decoration: none;">
-                            <i class="fas fa-qrcode"></i>
-                            <span>Quét Mã QR Check-in</span>
-                        </a>
-                        <a href="static.html" class="action-btn" style="text-decoration: none;">
-                            <i class="fas fa-chart-line"></i>
-                            <span>Báo Cáo & Thống Kê</span>
-                        </a>
+                <div class="dashboard-content">
+                    <div class="recent-events">
+                        <div class="recent-events-head">
+                            <h2>Sự Kiện Gần Đây</h2>
+                            <a href="events.html" class="recent-events-link">Xem tất cả →</a>
+                        </div>
+                        <div class="events-list" id="recentEventsList">
+                            <div class="eqr-empty-box">
+                                <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+                                <p>Đang tải danh sách sự kiện...</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="quick-actions">
+                        <h2>Thao Tác Nhanh</h2>
+                        <div class="action-buttons">
+                            <a href="create_event.html" class="action-btn">
+                                <i class="fas fa-plus-circle" aria-hidden="true"></i>
+                                <span>Tạo Sự Kiện Mới</span>
+                            </a>
+                            <a href="events.html" class="action-btn">
+                                <i class="fas fa-users" aria-hidden="true"></i>
+                                <span>Quản Lý Sự Kiện &amp; Tham Dự</span>
+                            </a>
+                            <a href="qr.html" class="action-btn">
+                                <i class="fas fa-qrcode" aria-hidden="true"></i>
+                                <span>Quét Mã QR Check-in</span>
+                            </a>
+                            <a href="static.html" class="action-btn">
+                                <i class="fas fa-chart-line" aria-hidden="true"></i>
+                                <span>Báo Cáo &amp; Thống Kê</span>
+                            </a>
+                        </div>
                     </div>
                 </div>
-            </div>
-        </section>
+            </section>
+        </main>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
     <script src="../../js/core/api.js"></script>
     <script src="../../js/core/auth.js"></script>
+    <script src="../../js/core/ui-shell.js"></script>
     <script src="../../js/core/notifications.js"></script>
     <script src="../../js/core/websocket.js"></script>
     <script src="../../js/admin/dashboard.js"></script>

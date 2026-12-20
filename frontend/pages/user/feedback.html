@@ -5,70 +5,74 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Đánh Giá Sự Kiện - EventQR</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../../css/admin/dashboard.css">
-    <link rel="stylesheet" href="../../css/user/feedback.css">
     <link rel="stylesheet" href="../../css/design-system.css">
+    <link rel="stylesheet" href="../../css/layout.css">
+    <link rel="stylesheet" href="../../css/user/feedback.css">
     <link rel="stylesheet" href="../../css/chatbot.css">
 </head>
 
 <body>
-    <div class="sidebar">
+    <a href="#mainContent" class="skip-link">Chuyển đến nội dung chính</a>
+
+    <aside class="sidebar" aria-label="Điều hướng chính">
         <div class="sidebar-header">
             <div class="logo">
-                <i class="fas fa-qrcode"></i>
+                <i class="fas fa-qrcode" aria-hidden="true"></i>
                 <span>EventQR</span>
             </div>
-            <button class="sidebar-toggle" id="sidebarToggle">
-                <i class="fas fa-bars"></i>
+            <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-label="Thu gọn thanh điều hướng" aria-expanded="true">
+                <i class="fas fa-bars" aria-hidden="true"></i>
             </button>
         </div>
 
-        <div class="sidebar-menu">
+        <nav class="sidebar-menu" aria-label="Danh mục Người tham dự">
             <a href="index.html" class="menu-link">
-                <i class="fas fa-compass"></i>
+                <i class="fas fa-compass" aria-hidden="true"></i>
                 <span>Khám Phá Sự Kiện</span>
             </a>
             <a href="tickets.html" class="menu-link">
-                <i class="fas fa-ticket-alt"></i>
+                <i class="fas fa-ticket-alt" aria-hidden="true"></i>
                 <span>Vé Của Tôi</span>
             </a>
-            <a href="feedback.html" class="menu-link active">
-                <i class="fas fa-comments"></i>
+            <a href="feedback.html" class="menu-link active" aria-current="page">
+                <i class="fas fa-comments" aria-hidden="true"></i>
                 <span>Đánh Giá</span>
             </a>
             <a href="profile.html" class="menu-link">
-                <i class="fas fa-user-cog"></i>
+                <i class="fas fa-user-cog" aria-hidden="true"></i>
                 <span>Hồ Sơ</span>
             </a>
-        </div>
+        </nav>
         <div class="sidebar-footer">
-            <button class="logout-btn" onclick="handleLogout()">
-                <i class="fas fa-sign-out-alt"></i>
+            <button type="button" class="logout-btn" onclick="handleLogout()">
+                <i class="fas fa-sign-out-alt" aria-hidden="true"></i>
                 <span>Đăng Xuất</span>
             </button>
         </div>
-    </div>
+    </aside>
 
     <div class="main-content">
         <header class="header">
             <div class="header-left">
-                <button class="mobile-menu-btn" id="mobileMenuBtn">
-                    <i class="fas fa-bars"></i>
+                <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Mở menu điều hướng" aria-expanded="false">
+                    <i class="fas fa-bars" aria-hidden="true"></i>
                 </button>
                 <h1 id="pageTitle">Đánh Giá Sự Kiện</h1>
             </div>
             <div class="header-right">
                 <div class="notifications">
-                    <button class="notification-btn" id="notificationBtn" onclick="toggleNotificationPanel()">
-                        <i class="fas fa-bell"></i>
+                    <button type="button" class="notification-btn" id="notificationBtn" onclick="toggleNotificationPanel()" aria-label="Xem thông báo" aria-expanded="false">
+                        <i class="fas fa-bell" aria-hidden="true"></i>
                         <span class="notification-badge" id="notification-badge" style="display: none;">0</span>
                     </button>
-                    <div class="notification-panel" id="notificationPanel">
+                    <div class="notification-panel" id="notificationPanel" role="region" aria-label="Danh sách thông báo">
                         <div class="notification-header">
                             <h3>Thông báo</h3>
-                            <button class="mark-all-read-btn" onclick="markAllNotificationsAsRead()">
+                            <button type="button" class="mark-all-read-btn" onclick="markAllNotificationsAsRead()">
                                 Đánh dấu tất cả đã đọc
                             </button>
                         </div>
@@ -77,76 +81,79 @@
                         </div>
                     </div>
                 </div>
-                <a href="profile.html" class="user-profile" style="text-decoration: none; color: inherit;">
-                    <div class="avatar-placeholder" id="userAvatar">U</div>
+                <a href="profile.html" class="user-profile">
+                    <div class="avatar-placeholder" id="userAvatar" aria-hidden="true">U</div>
                     <span class="user-name" id="userName">Người dùng</span>
                 </a>
             </div>
         </header>
 
-        <section id="feedback-section" class="content-section feedback-theme light active" style="display: block;">
-            <div class="survey-wrapper">
-                <div class="survey-card">
-                    <div class="survey-left">
-                        <h2>Chia Sẻ Trải Nghiệm Sự Kiện</h2>
-                        <p class="subtitle">Ý kiến đóng góp của bạn giúp Ban tổ chức nâng cao chất lượng các sự kiện tiếp theo</p>
+        <main id="mainContent" class="main-body">
+            <section id="feedback-section" class="content-section feedback-theme light active">
+                <div class="survey-wrapper">
+                    <div class="survey-card">
+                        <div class="survey-left">
+                            <h2>Chia Sẻ Trải Nghiệm Sự Kiện</h2>
+                            <p class="subtitle">Ý kiến đóng góp của bạn giúp Ban tổ chức nâng cao chất lượng các sự kiện tiếp theo</p>
 
-                        <div class="event-selector-feedback">
-                            <label for="eventSelectFeedback" class="label">Chọn sự kiện đã kết thúc mà bạn đã tham gia:</label>
-                            <select id="eventSelectFeedback" class="event-select-feedback">
-                                <option value="">-- Chọn sự kiện --</option>
-                            </select>
-                        </div>
+                            <div class="event-selector-feedback">
+                                <label for="eventSelectFeedback" class="label">Chọn sự kiện đã kết thúc mà bạn đã tham gia:</label>
+                                <select id="eventSelectFeedback" class="event-select-feedback">
+                                    <option value="">-- Chọn sự kiện --</option>
+                                </select>
+                            </div>
 
-                        <p id="eventQuestion" style="display: none; margin-top: 20px;">
-                            Mức độ hài lòng của bạn với sự kiện <strong id="selectedEventTitle"></strong>:
-                        </p>
-                        <div class="rating" id="stars" style="display: none;">
-                            <i class="fa-star fa-regular" data-value="1"></i>
-                            <i class="fa-star fa-regular" data-value="2"></i>
-                            <i class="fa-star fa-regular" data-value="3"></i>
-                            <i class="fa-star fa-regular" data-value="4"></i>
-                            <i class="fa-star fa-regular" data-value="5"></i>
-                        </div>
-                        <p id="rate-text" class="rate-text" style="display: none;">Chọn số sao đánh giá</p>
+                            <p id="eventQuestion" style="display: none;">
+                                Mức độ hài lòng của bạn với sự kiện <strong id="selectedEventTitle"></strong>:
+                            </p>
+                            <div class="rating" id="stars" style="display: none;" role="radiogroup" aria-label="Chọn số sao đánh giá từ 1 đến 5">
+                                <i class="fa-star fa-regular" data-value="1" role="radio" tabindex="0" aria-label="1 sao"></i>
+                                <i class="fa-star fa-regular" data-value="2" role="radio" tabindex="0" aria-label="2 sao"></i>
+                                <i class="fa-star fa-regular" data-value="3" role="radio" tabindex="0" aria-label="3 sao"></i>
+                                <i class="fa-star fa-regular" data-value="4" role="radio" tabindex="0" aria-label="4 sao"></i>
+                                <i class="fa-star fa-regular" data-value="5" role="radio" tabindex="0" aria-label="5 sao"></i>
+                            </div>
+                            <p id="rate-text" class="rate-text" style="display: none;">Chọn số sao đánh giá</p>
 
-                        <div id="feedbackForm" style="display: none;">
-                            <label for="idea" class="label">Nhận xét & Đề xuất chi tiết</label>
-                            <textarea id="idea" rows="4" placeholder="Chia sẻ cảm nhận về nội dung, diễn giả, công tác tổ chức..."></textarea>
-                            <button id="submitBtn" type="button" class="btn btn-primary" style="margin-top: 14px;">
-                                <i class="fas fa-paper-plane"></i> Gửi Đánh Giá
-                            </button>
-                        </div>
+                            <div id="feedbackForm" style="display: none;">
+                                <label for="idea" class="label">Nhận xét &amp; Đề xuất chi tiết</label>
+                                <textarea id="idea" rows="4" placeholder="Chia sẻ cảm nhận về nội dung, diễn giả, công tác tổ chức..."></textarea>
+                                <button id="submitBtn" type="button" class="btn btn-primary">
+                                    <i class="fas fa-paper-plane" aria-hidden="true"></i> Gửi Đánh Giá
+                                </button>
+                            </div>
 
-                        <div id="noEventsMessage" class="eqr-empty-box" style="display: none;">
-                            <i class="fas fa-calendar-check"></i>
-                            <p style="font-weight: 600; color: var(--eqr-text); margin-bottom: 6px;">Chưa có sự kiện nào đủ điều kiện đánh giá</p>
-                            <p style="font-size: 13.5px;">Bạn có thể gửi đánh giá ngay khi sự kiện bạn tham gia kết thúc.</p>
-                        </div>
-                    </div>
-
-                    <div class="survey-right">
-                        <h3>Lịch Sử Đánh Giá Của Tôi</h3>
-                        <div id="userFeedbacksList" class="user-feedbacks-list">
-                            <div class="eqr-empty-box">
-                                <i class="fas fa-spinner fa-spin"></i>
-                                <p>Đang tải...</p>
+                            <div id="noEventsMessage" class="eqr-empty-box" style="display: none;">
+                                <i class="fas fa-calendar-check" aria-hidden="true"></i>
+                                <h3>Chưa có sự kiện nào đủ điều kiện đánh giá</h3>
+                                <p>Bạn có thể gửi đánh giá ngay khi sự kiện bạn tham gia kết thúc.</p>
                             </div>
                         </div>
-                        <div id="noFeedbacksMessage" class="eqr-empty-box" style="display: none;">
-                            <i class="fas fa-comments"></i>
-                            <p>Bạn chưa gửi đánh giá nào.</p>
+
+                        <div class="survey-right">
+                            <h3>Lịch Sử Đánh Giá Của Tôi</h3>
+                            <div id="userFeedbacksList" class="user-feedbacks-list">
+                                <div class="eqr-empty-box">
+                                    <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+                                    <p>Đang tải...</p>
+                                </div>
+                            </div>
+                            <div id="noFeedbacksMessage" class="eqr-empty-box" style="display: none;">
+                                <i class="fas fa-comments" aria-hidden="true"></i>
+                                <p>Bạn chưa gửi đánh giá nào.</p>
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
-        </section>
+            </section>
+        </main>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
     <script src="../../js/core/api.js"></script>
     <script src="../../js/core/auth.js"></script>
+    <script src="../../js/core/ui-shell.js"></script>
     <script src="../../js/core/notifications.js"></script>
     <script src="../../js/core/websocket.js"></script>
     <script src="../../js/user/feedback.js"></script>

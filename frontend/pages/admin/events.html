@@ -5,80 +5,86 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Quản Lý Sự Kiện - EventQR</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../../css/admin/dashboard.css">
-    <link rel="stylesheet" href="../../css/admin/event.css">
     <link rel="stylesheet" href="../../css/design-system.css">
+    <link rel="stylesheet" href="../../css/layout.css">
+    <link rel="stylesheet" href="../../css/admin/event.css">
     <link rel="stylesheet" href="../../css/chatbot.css">
 </head>
 
 <body>
-    <div class="sidebar">
+    <a href="#mainContent" class="skip-link">Chuyển đến nội dung chính</a>
+
+    <aside class="sidebar" aria-label="Điều hướng chính">
         <div class="sidebar-header">
             <div class="logo">
-                <i class="fas fa-qrcode"></i>
+                <i class="fas fa-qrcode" aria-hidden="true"></i>
                 <span>EventQR</span>
             </div>
-            <button class="sidebar-toggle" id="sidebarToggle">
-                <i class="fas fa-bars"></i>
+            <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-label="Thu gọn thanh điều hướng" aria-expanded="true">
+                <i class="fas fa-bars" aria-hidden="true"></i>
             </button>
         </div>
 
-        <div class="sidebar-menu">
+        <nav class="sidebar-menu" aria-label="Danh mục Ban tổ chức">
             <a href="index.html" class="menu-link">
-                <i class="fas fa-tachometer-alt"></i>
+                <i class="fas fa-tachometer-alt" aria-hidden="true"></i>
                 <span>Tổng Quan</span>
             </a>
-            <a href="events.html" class="menu-link active">
-                <i class="fas fa-calendar-check"></i>
+            <a href="events.html" class="menu-link active" aria-current="page">
+                <i class="fas fa-calendar-check" aria-hidden="true"></i>
                 <span>Sự Kiện Của Tôi</span>
             </a>
             <a href="create_event.html" class="menu-link">
-                <i class="fas fa-plus-circle"></i>
+                <i class="fas fa-plus-circle" aria-hidden="true"></i>
                 <span>Tạo Sự Kiện</span>
             </a>
             <a href="qr.html" class="menu-link">
-                <i class="fas fa-qrcode"></i>
+                <i class="fas fa-qrcode" aria-hidden="true"></i>
                 <span>QR Check-in</span>
             </a>
             <a href="static.html" class="menu-link">
-                <i class="fas fa-chart-bar"></i>
+                <i class="fas fa-chart-bar" aria-hidden="true"></i>
                 <span>Thống Kê</span>
             </a>
             <a href="feedback.html" class="menu-link">
-                <i class="fas fa-comments"></i>
+                <i class="fas fa-comments" aria-hidden="true"></i>
                 <span>Đánh Giá</span>
             </a>
             <a href="profile.html" class="menu-link">
-                <i class="fas fa-user-cog"></i>
+                <i class="fas fa-user-cog" aria-hidden="true"></i>
                 <span>Hồ Sơ</span>
             </a>
-        </div>
+        </nav>
         <div class="sidebar-footer">
-            <button class="logout-btn" onclick="handleLogout()">
-                <i class="fas fa-sign-out-alt"></i>
+            <button type="button" class="logout-btn" onclick="handleLogout()">
+                <i class="fas fa-sign-out-alt" aria-hidden="true"></i>
                 <span>Đăng Xuất</span>
             </button>
         </div>
-    </div>
+    </aside>
 
     <div class="main-content">
         <header class="header">
             <div class="header-left">
-                <button class="mobile-menu-btn" id="mobileMenuBtn"><i class="fas fa-bars"></i></button>
+                <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Mở menu điều hướng" aria-expanded="false">
+                    <i class="fas fa-bars" aria-hidden="true"></i>
+                </button>
                 <h1 id="pageTitle">Sự Kiện Của Tôi</h1>
             </div>
             <div class="header-right">
                 <div class="notifications">
-                    <button class="notification-btn" id="notificationBtn" onclick="toggleNotificationPanel()">
-                        <i class="fas fa-bell"></i>
+                    <button type="button" class="notification-btn" id="notificationBtn" onclick="toggleNotificationPanel()" aria-label="Xem thông báo" aria-expanded="false">
+                        <i class="fas fa-bell" aria-hidden="true"></i>
                         <span class="notification-badge" id="notification-badge" style="display: none;">0</span>
                     </button>
-                    <div class="notification-panel" id="notificationPanel">
+                    <div class="notification-panel" id="notificationPanel" role="region" aria-label="Danh sách thông báo">
                         <div class="notification-header">
                             <h3>Thông báo</h3>
-                            <button class="mark-all-read-btn" onclick="markAllNotificationsAsRead()">
+                            <button type="button" class="mark-all-read-btn" onclick="markAllNotificationsAsRead()">
                                 Đánh dấu tất cả đã đọc
                             </button>
                         </div>
@@ -87,191 +93,194 @@
                         </div>
                     </div>
                 </div>
-                <a href="profile.html" class="user-profile" style="text-decoration: none; color: inherit;">
-                    <div class="avatar-placeholder" id="userAvatar">O</div>
+                <a href="profile.html" class="user-profile">
+                    <div class="avatar-placeholder" id="userAvatar" aria-hidden="true">O</div>
                     <span class="user-name" id="userName">Ban tổ chức</span>
                 </a>
             </div>
         </header>
 
-        <section id="events-section" class="content-section active" style="display: block;">
-            <div class="container">
-                <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px;">
-                    <div>
-                        <h2 style="margin-bottom: 4px;">Danh Sách Sự Kiện</h2>
-                        <p style="color: var(--eqr-text-secondary); font-size: 14px;">Quản lý thông tin, trạng thái và danh sách người đăng ký tham dự</p>
+        <main id="mainContent" class="main-body">
+            <section id="events-section" class="content-section active">
+                <div class="container">
+                    <div class="section-header">
+                        <div>
+                            <h2>Danh Sách Sự Kiện</h2>
+                            <p>Quản lý thông tin, trạng thái và danh sách người đăng ký tham dự</p>
+                        </div>
+                        <a href="create_event.html" class="btn btn-primary">
+                            <i class="fas fa-plus" aria-hidden="true"></i> Tạo Sự Kiện Mới
+                        </a>
                     </div>
-                    <a href="create_event.html" class="btn btn-primary" style="text-decoration: none;">
-                        <i class="fas fa-plus"></i> Tạo Sự Kiện Mới
-                    </a>
-                </div>
 
-                <div class="events-grid" id="events-grid-container">
-                    <div class="eqr-empty-box" style="grid-column: 1 / -1;">
-                        <i class="fas fa-spinner fa-spin"></i>
-                        <p>Đang tải dữ liệu sự kiện...</p>
+                    <div class="events-grid" id="events-grid-container">
+                        <div class="eqr-empty-box" style="grid-column: 1 / -1;">
+                            <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+                            <p>Đang tải dữ liệu sự kiện...</p>
+                        </div>
                     </div>
-                </div>
 
-                <!-- Detail Modal -->
-                <input id="global-detail-modal" class="modal-toggle" type="checkbox" hidden>
-                <div class="modal">
-                    <label for="global-detail-modal" class="modal__backdrop"></label>
-                    <div class="modal-shell">
-                        <header class="modal-header">
-                            <div class="header-left">
-                                <h3 id="modal-detail-title">Chi tiết sự kiện</h3>
-                                <p class="subtitle">Thông tin chi tiết sự kiện</p>
+                    <!-- Detail Modal -->
+                    <input id="global-detail-modal" class="modal-toggle" type="checkbox" hidden>
+                    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-detail-title">
+                        <label for="global-detail-modal" class="modal__backdrop" aria-hidden="true"></label>
+                        <div class="modal-shell">
+                            <header class="modal-header">
+                                <div class="header-left">
+                                    <h3 id="modal-detail-title">Chi tiết sự kiện</h3>
+                                    <p class="subtitle">Thông tin chi tiết sự kiện</p>
+                                </div>
+                                <label for="global-detail-modal" class="icon-close" aria-label="Đóng hộp thoại chi tiết">&times;</label>
+                            </header>
+
+                            <div class="modal-body">
+                                <div class="detail-grid">
+                                    <img src="" id="modal-detail-img" alt="Ảnh bìa sự kiện" class="detail-image">
+                                    <div class="detail-row">
+                                        <div class="detail-label"><i class="fas fa-info-circle" aria-hidden="true"></i> Trạng thái</div>
+                                        <div class="detail-value" id="modal-detail-status">--</div>
+                                    </div>
+                                    <div class="detail-row">
+                                        <div class="detail-label"><i class="fas fa-calendar" aria-hidden="true"></i> Bắt đầu</div>
+                                        <div class="detail-value" id="modal-detail-start">--</div>
+                                    </div>
+                                    <div class="detail-row">
+                                        <div class="detail-label"><i class="fas fa-calendar-check" aria-hidden="true"></i> Kết thúc</div>
+                                        <div class="detail-value" id="modal-detail-end">--</div>
+                                    </div>
+                                    <div class="detail-row">
+                                        <div class="detail-label"><i class="fas fa-map-marker-alt" aria-hidden="true"></i> Địa điểm</div>
+                                        <div class="detail-value" id="modal-detail-location">--</div>
+                                    </div>
+                                    <div class="detail-row">
+                                        <div class="detail-label"><i class="fas fa-users" aria-hidden="true"></i> Sức chứa</div>
+                                        <div class="detail-value" id="modal-detail-participants">--</div>
+                                    </div>
+                                    <div class="detail-row description-row">
+                                        <div class="detail-label"><i class="fas fa-align-left" aria-hidden="true"></i> Mô tả</div>
+                                        <div class="detail-value" id="modal-detail-desc">--</div>
+                                    </div>
+                                </div>
                             </div>
-                            <label for="global-detail-modal" class="icon-close">&times;</label>
-                        </header>
 
-                        <div class="modal-body">
-                            <div class="detail-grid">
-                                <img src="" id="modal-detail-img" alt="Event Image" class="detail-image">
-                                <div class="detail-row">
-                                    <div class="detail-label"><i class="fas fa-info-circle"></i> Trạng thái</div>
-                                    <div class="detail-value" id="modal-detail-status">--</div>
+                            <footer class="modal-footer">
+                                <div class="footer-left">
+                                    <label for="global-detail-modal" class="btn btn-outline">Đóng</label>
                                 </div>
-                                <div class="detail-row">
-                                    <div class="detail-label"><i class="fas fa-calendar"></i> Bắt đầu</div>
-                                    <div class="detail-value" id="modal-detail-start">--</div>
+                            </footer>
+                        </div>
+                    </div>
+
+                    <!-- Edit Event Modal -->
+                    <input id="global-edit-modal" class="modal-toggle" type="checkbox" hidden>
+                    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="editEventModalTitle">
+                        <label for="global-edit-modal" class="modal__backdrop" aria-hidden="true"></label>
+                        <div class="modal-shell">
+                            <header class="modal-header">
+                                <div class="header-left">
+                                    <h3 id="editEventModalTitle">Chỉnh sửa sự kiện</h3>
+                                    <p class="subtitle" id="modal-edit-subtitle">ID: --</p>
                                 </div>
-                                <div class="detail-row">
-                                    <div class="detail-label"><i class="fas fa-calendar-check"></i> Kết thúc</div>
-                                    <div class="detail-value" id="modal-detail-end">--</div>
+                                <label for="global-edit-modal" class="icon-close" aria-label="Đóng hộp thoại chỉnh sửa">&times;</label>
+                            </header>
+
+                            <div class="modal-body">
+                                <form id="edit-event-form">
+                                    <input type="hidden" id="edit-event-id">
+                                    <div class="form-grid-2">
+                                        <div class="form-row">
+                                            <label for="edit-title">Tiêu đề sự kiện *</label>
+                                            <input type="text" id="edit-title" placeholder="Nhập tiêu đề..." required>
+                                        </div>
+                                        <div class="form-row">
+                                            <label for="edit-location">Địa điểm tổ chức *</label>
+                                            <input type="text" id="edit-location" placeholder="Nhập địa điểm..." required>
+                                        </div>
+                                        <div class="form-row">
+                                            <label for="edit-start">Thời gian bắt đầu</label>
+                                            <input type="datetime-local" id="edit-start">
+                                        </div>
+                                        <div class="form-row">
+                                            <label for="edit-end">Thời gian kết thúc</label>
+                                            <input type="datetime-local" id="edit-end">
+                                        </div>
+                                        <div class="form-row">
+                                            <label for="edit-max-participants">Sức chứa tối đa</label>
+                                            <input type="number" id="edit-max-participants" min="1" placeholder="Số người tối đa">
+                                        </div>
+                                        <div class="form-row">
+                                            <label for="edit-image-file">Tải ảnh bìa mới (tùy chọn)</label>
+                                            <input type="file" id="edit-image-file" accept="image/*">
+                                        </div>
+                                        <div class="form-row span-2">
+                                            <label for="edit-image-url">Hoặc đường dẫn ảnh (URL)</label>
+                                            <input type="url" id="edit-image-url" placeholder="https://...">
+                                        </div>
+                                        <div class="form-row span-2">
+                                            <label for="edit-status">Trạng thái sự kiện</label>
+                                            <select id="edit-status">
+                                                <option value="DRAFT">Bản nháp</option>
+                                                <option value="UPCOMING">Sắp diễn ra</option>
+                                                <option value="ONGOING">Đang diễn ra</option>
+                                                <option value="COMPLETED">Đã kết thúc</option>
+                                                <option value="CANCELLED">Đã hủy</option>
+                                            </select>
+                                        </div>
+                                        <div class="form-row span-2">
+                                            <label for="edit-desc">Mô tả chi tiết</label>
+                                            <textarea rows="5" id="edit-desc" placeholder="Nhập mô tả sự kiện..."></textarea>
+                                        </div>
+                                    </div>
+                                </form>
+                            </div>
+
+                            <footer class="modal-footer">
+                                <div class="footer-left">
+                                    <label for="global-edit-modal" class="btn btn-outline">Hủy</label>
                                 </div>
-                                <div class="detail-row">
-                                    <div class="detail-label"><i class="fas fa-map-marker-alt"></i> Địa điểm</div>
-                                    <div class="detail-value" id="modal-detail-location">--</div>
+                                <div class="footer-right">
+                                    <button type="button" class="btn btn-primary" onclick="saveEventChanges()">
+                                        <i class="fas fa-check" aria-hidden="true"></i> Lưu thay đổi
+                                    </button>
                                 </div>
-                                <div class="detail-row">
-                                    <div class="detail-label"><i class="fas fa-users"></i> Sức chứa</div>
-                                    <div class="detail-value" id="modal-detail-participants">--</div>
+                            </footer>
+                        </div>
+                    </div>
+
+                    <!-- Attendees Management Modal -->
+                    <div id="attendeesModal" class="eqr-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="attendeesModalTitle">
+                        <div class="eqr-modal-box">
+                            <div class="eqr-modal-head">
+                                <div>
+                                    <h3 id="attendeesModalTitle">Danh sách người tham dự</h3>
+                                    <p id="attendeesModalSummary" class="eqr-modal-subtitle">Đang tải...</p>
                                 </div>
-                                <div class="detail-row description-row">
-                                    <div class="detail-label"><i class="fas fa-align-left"></i> Mô tả</div>
-                                    <div class="detail-value" id="modal-detail-desc">--</div>
+                                <div class="eqr-modal-actions">
+                                    <button type="button" class="btn btn-outline btn-sm" id="btnExportAttendeesCsv" onclick="exportCurrentAttendeesCsv()">
+                                        <i class="fas fa-file-csv" aria-hidden="true"></i> Xuất CSV
+                                    </button>
+                                    <button type="button" class="eqr-modal-close" onclick="closeAttendeesModal()" aria-label="Đóng danh sách người tham dự">&times;</button>
+                                </div>
+                            </div>
+                            <div class="eqr-modal-body" id="attendeesModalBody">
+                                <div class="eqr-empty-box">
+                                    <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+                                    <p>Đang tải danh sách người đăng ký...</p>
                                 </div>
                             </div>
                         </div>
-
-                        <footer class="modal-footer">
-                            <div class="footer-left">
-                                <label for="global-detail-modal" class="btn btn-ghost">Đóng</label>
-                            </div>
-                        </footer>
                     </div>
+
                 </div>
-
-                <!-- Edit Event Modal -->
-                <input id="global-edit-modal" class="modal-toggle" type="checkbox" hidden>
-                <div class="modal">
-                    <label for="global-edit-modal" class="modal__backdrop"></label>
-                    <div class="modal-shell">
-                        <header class="modal-header">
-                            <div class="header-left">
-                                <h3>Chỉnh sửa sự kiện</h3>
-                                <p class="subtitle" id="modal-edit-subtitle">ID: --</p>
-                            </div>
-                            <label for="global-edit-modal" class="icon-close">&times;</label>
-                        </header>
-
-                        <div class="modal-body">
-                            <form id="edit-event-form">
-                                <input type="hidden" id="edit-event-id">
-                                <div class="form-grid-2">
-                                    <div class="form-row">
-                                        <label>Tiêu đề sự kiện *</label>
-                                        <input type="text" id="edit-title" placeholder="Nhập tiêu đề..." required>
-                                    </div>
-                                    <div class="form-row">
-                                        <label>Địa điểm tổ chức *</label>
-                                        <input type="text" id="edit-location" placeholder="Nhập địa điểm..." required>
-                                    </div>
-                                    <div class="form-row">
-                                        <label>Thời gian bắt đầu</label>
-                                        <input type="datetime-local" id="edit-start">
-                                    </div>
-                                    <div class="form-row">
-                                        <label>Thời gian kết thúc</label>
-                                        <input type="datetime-local" id="edit-end">
-                                    </div>
-                                    <div class="form-row">
-                                        <label>Sức chứa tối đa</label>
-                                        <input type="number" id="edit-max-participants" min="1" placeholder="Số người tối đa">
-                                    </div>
-                                    <div class="form-row">
-                                        <label>Tải ảnh bìa mới (tùy chọn)</label>
-                                        <input type="file" id="edit-image-file" accept="image/*">
-                                    </div>
-                                    <div class="form-row span-2">
-                                        <label>Hoặc đường dẫn ảnh (URL)</label>
-                                        <input type="url" id="edit-image-url" placeholder="https://...">
-                                    </div>
-                                    <div class="form-row span-2">
-                                        <label>Trạng thái sự kiện</label>
-                                        <select id="edit-status">
-                                            <option value="DRAFT">Bản nháp</option>
-                                            <option value="UPCOMING">Sắp diễn ra</option>
-                                            <option value="ONGOING">Đang diễn ra</option>
-                                            <option value="COMPLETED">Đã kết thúc</option>
-                                            <option value="CANCELLED">Đã hủy</option>
-                                        </select>
-                                    </div>
-                                    <div class="form-row span-2">
-                                        <label>Mô tả chi tiết</label>
-                                        <textarea rows="5" id="edit-desc" placeholder="Nhập mô tả sự kiện..."></textarea>
-                                    </div>
-                                </div>
-                            </form>
-                        </div>
-
-                        <footer class="modal-footer">
-                            <div class="footer-left">
-                                <label for="global-edit-modal" class="btn btn-ghost">Hủy</label>
-                            </div>
-                            <div class="footer-right">
-                                <button type="button" class="btn btn-primary" onclick="saveEventChanges()">
-                                    <i class="fas fa-check"></i> Lưu thay đổi
-                                </button>
-                            </div>
-                        </footer>
-                    </div>
-                </div>
-
-                <!-- Attendees Management Modal -->
-                <div id="attendeesModal" class="eqr-modal-backdrop">
-                    <div class="eqr-modal-box">
-                        <div class="eqr-modal-head">
-                            <div>
-                                <h3 id="attendeesModalTitle">Danh sách người tham dự</h3>
-                                <p id="attendeesModalSummary" style="margin: 4px 0 0; font-size: 13px; color: var(--eqr-text-secondary);">Đang tải...</p>
-                            </div>
-                            <div style="display: flex; gap: 10px; align-items: center;">
-                                <button type="button" class="btn btn-outline" id="btnExportAttendeesCsv" onclick="exportCurrentAttendeesCsv()" style="padding: 8px 14px; font-size: 13px;">
-                                    <i class="fas fa-file-csv"></i> Xuất CSV
-                                </button>
-                                <button type="button" class="eqr-toast-close" onclick="closeAttendeesModal()" style="font-size: 24px;">&times;</button>
-                            </div>
-                        </div>
-                        <div class="eqr-modal-body" id="attendeesModalBody">
-                            <div class="eqr-empty-box">
-                                <i class="fas fa-spinner fa-spin"></i>
-                                <p>Đang tải danh sách người đăng ký...</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-            </div>
-        </section>
+            </section>
+        </main>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
     <script src="../../js/core/api.js"></script>
     <script src="../../js/core/auth.js"></script>
+    <script src="../../js/core/ui-shell.js"></script>
     <script src="../../js/core/notifications.js"></script>
     <script src="../../js/core/websocket.js"></script>
     <script src="../../js/admin/events.js"></script>

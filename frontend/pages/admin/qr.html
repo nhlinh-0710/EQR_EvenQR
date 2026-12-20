@@ -5,248 +5,256 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>QR Check-in - EventQR</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../../css/admin/dashboard.css">
-    <link rel="stylesheet" href="../../css/admin/qr-checkin.css">
     <link rel="stylesheet" href="../../css/design-system.css">
+    <link rel="stylesheet" href="../../css/layout.css">
+    <link rel="stylesheet" href="../../css/admin/qr-checkin.css">
     <link rel="stylesheet" href="../../css/chatbot.css">
 </head>
 
 <body>
-<div class="sidebar">
-    <div class="sidebar-header">
-        <div class="logo">
-            <i class="fas fa-qrcode"></i>
-            <span>EventQR</span>
-        </div>
-        <button class="sidebar-toggle" id="sidebarToggle">
-            <i class="fas fa-bars"></i>
-        </button>
-    </div>
+    <a href="#mainContent" class="skip-link">Chuyển đến nội dung chính</a>
 
-    <div class="sidebar-menu">
-        <a href="index.html" class="menu-link">
-            <i class="fas fa-tachometer-alt"></i>
-            <span>Tổng Quan</span>
-        </a>
-        <a href="events.html" class="menu-link">
-            <i class="fas fa-calendar-check"></i>
-            <span>Sự Kiện Của Tôi</span>
-        </a>
-        <a href="create_event.html" class="menu-link">
-            <i class="fas fa-plus-circle"></i>
-            <span>Tạo Sự Kiện</span>
-        </a>
-        <a href="qr.html" class="menu-link active">
-            <i class="fas fa-qrcode"></i>
-            <span>QR Check-in</span>
-        </a>
-        <a href="static.html" class="menu-link">
-            <i class="fas fa-chart-bar"></i>
-            <span>Thống Kê</span>
-        </a>
-        <a href="feedback.html" class="menu-link">
-            <i class="fas fa-comments"></i>
-            <span>Đánh Giá</span>
-        </a>
-        <a href="profile.html" class="menu-link">
-            <i class="fas fa-user-cog"></i>
-            <span>Hồ Sơ</span>
-        </a>
-    </div>
-    <div class="sidebar-footer">
-        <button class="logout-btn" onclick="handleLogout()">
-            <i class="fas fa-sign-out-alt"></i>
-            <span>Đăng Xuất</span>
-        </button>
-    </div>
-</div>
-
-<div class="main-content">
-    <header class="header">
-        <div class="header-left">
-            <button class="mobile-menu-btn" id="mobileMenuBtn">
-                <i class="fas fa-bars"></i>
+    <aside class="sidebar" aria-label="Điều hướng chính">
+        <div class="sidebar-header">
+            <div class="logo">
+                <i class="fas fa-qrcode" aria-hidden="true"></i>
+                <span>EventQR</span>
+            </div>
+            <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-label="Thu gọn thanh điều hướng" aria-expanded="true">
+                <i class="fas fa-bars" aria-hidden="true"></i>
             </button>
-            <h1 id="pageTitle">QR Check-in</h1>
         </div>
-        <div class="header-right">
-            <div class="notifications">
-                <button class="notification-btn" id="notificationBtn" onclick="toggleNotificationPanel()">
-                    <i class="fas fa-bell"></i>
-                    <span class="notification-badge" id="notification-badge" style="display: none;">0</span>
-                </button>
-                <div class="notification-panel" id="notificationPanel">
-                    <div class="notification-header">
-                        <h3>Thông báo</h3>
-                        <button class="mark-all-read-btn" onclick="markAllNotificationsAsRead()">
-                            Đánh dấu tất cả đã đọc
-                        </button>
-                    </div>
-                    <div class="notification-list" id="notificationList">
-                        <div class="notification-loading">Đang tải...</div>
-                    </div>
-                </div>
-            </div>
-            <a href="profile.html" class="user-profile" style="text-decoration: none; color: inherit;">
-                <div class="avatar-placeholder" id="userAvatar">O</div>
-                <span class="user-name" id="userName">Ban tổ chức</span>
+
+        <nav class="sidebar-menu" aria-label="Danh mục Ban tổ chức">
+            <a href="index.html" class="menu-link">
+                <i class="fas fa-tachometer-alt" aria-hidden="true"></i>
+                <span>Tổng Quan</span>
             </a>
+            <a href="events.html" class="menu-link">
+                <i class="fas fa-calendar-check" aria-hidden="true"></i>
+                <span>Sự Kiện Của Tôi</span>
+            </a>
+            <a href="create_event.html" class="menu-link">
+                <i class="fas fa-plus-circle" aria-hidden="true"></i>
+                <span>Tạo Sự Kiện</span>
+            </a>
+            <a href="qr.html" class="menu-link active" aria-current="page">
+                <i class="fas fa-qrcode" aria-hidden="true"></i>
+                <span>QR Check-in</span>
+            </a>
+            <a href="static.html" class="menu-link">
+                <i class="fas fa-chart-bar" aria-hidden="true"></i>
+                <span>Thống Kê</span>
+            </a>
+            <a href="feedback.html" class="menu-link">
+                <i class="fas fa-comments" aria-hidden="true"></i>
+                <span>Đánh Giá</span>
+            </a>
+            <a href="profile.html" class="menu-link">
+                <i class="fas fa-user-cog" aria-hidden="true"></i>
+                <span>Hồ Sơ</span>
+            </a>
+        </nav>
+        <div class="sidebar-footer">
+            <button type="button" class="logout-btn" onclick="handleLogout()">
+                <i class="fas fa-sign-out-alt" aria-hidden="true"></i>
+                <span>Đăng Xuất</span>
+            </button>
         </div>
-    </header>
+    </aside>
 
-    <section id="qr-checkin-section" class="content-section active">
-        <div class="qr-checkin-container">
-            <div class="section-header">
-                <h2>Cổng Soát Vé QR Check-in</h2>
-                <p>Xác thực chữ ký vé điện tử tức thì bằng camera hoặc mã vé định danh</p>
+    <div class="main-content">
+        <header class="header">
+            <div class="header-left">
+                <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Mở menu điều hướng" aria-expanded="false">
+                    <i class="fas fa-bars" aria-hidden="true"></i>
+                </button>
+                <h1 id="pageTitle">QR Check-in</h1>
             </div>
-
-            <div class="qr-tabs">
-                <button class="qr-tab active" data-tab="scan">Quét QR Code</button>
-                <button class="qr-tab" data-tab="history">Lịch Sử Check-in</button>
-            </div>
-
-            <div id="scan-tab" class="qr-tab-content active">
-                <div class="qr-scan-section">
-                    <div class="scan-methods">
-                        <div class="scan-method">
-                            <h3><i class="fas fa-camera" style="color: var(--eqr-primary); margin-right: 6px;"></i> Quét bằng Camera</h3>
-                            <div class="camera-scanner">
-                                <video id="qrVideo" class="qr-video" style="display: none; max-width: 100%; border-radius: 12px;"></video>
-                                <div id="qrScanResult" class="scan-result" style="display: none;"></div>
-
-                                <div class="scanner-controls">
-                                    <button class="btn btn-primary" onclick="startQRScanner()" id="startScanBtn">
-                                        <i class="fas fa-camera"></i> Bật Camera Quét
-                                    </button>
-                                    <button class="btn btn-outline" onclick="stopQRScanner()" id="stopScanBtn" style="display: none;">
-                                        <i class="fas fa-stop"></i> Dừng Quét
-                                    </button>
-                                </div>
-                            </div>
+            <div class="header-right">
+                <div class="notifications">
+                    <button type="button" class="notification-btn" id="notificationBtn" onclick="toggleNotificationPanel()" aria-label="Xem thông báo" aria-expanded="false">
+                        <i class="fas fa-bell" aria-hidden="true"></i>
+                        <span class="notification-badge" id="notification-badge" style="display: none;">0</span>
+                    </button>
+                    <div class="notification-panel" id="notificationPanel" role="region" aria-label="Danh sách thông báo">
+                        <div class="notification-header">
+                            <h3>Thông báo</h3>
+                            <button type="button" class="mark-all-read-btn" onclick="markAllNotificationsAsRead()">
+                                Đánh dấu tất cả đã đọc
+                            </button>
                         </div>
-
-                        <div class="scan-method">
-                            <h3><i class="fas fa-keyboard" style="color: var(--eqr-primary); margin-right: 6px;"></i> Nhập mã vé thủ công</h3>
-                            <div class="manual-input">
-                                <div class="form-group">
-                                    <label for="manualQRCode">Mã vé (VD: #12-E5-U3-A1B2C3):</label>
-                                    <input type="text" id="manualQRCode" placeholder="Nhập mã vé trên vé điện tử...">
-                                </div>
-                                <button class="btn btn-primary" onclick="processManualQRCode()">
-                                    <i class="fas fa-check"></i> Xác Nhận Check-in
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="checkin-form" id="checkinForm" style="display: none; margin-top: 24px;">
-                        <h3>Kết Quả Check-in Thành Công</h3>
-                        <div class="checkin-details">
-                            <div class="form-group">
-                                <label>Người tham dự:</label>
-                                <input type="text" id="participantName" readonly>
-                            </div>
-                            <div class="form-group">
-                                <label>Email:</label>
-                                <input type="email" id="participantEmail" readonly>
-                            </div>
-                            <div class="form-group">
-                                <label>Số điện thoại:</label>
-                                <input type="tel" id="participantPhone" readonly>
-                            </div>
-                            <div class="event-info">
-                                <p><strong>Sự kiện:</strong> <span id="checkinEventName"></span></p>
-                                <p><strong>Thời gian check-in:</strong> <span id="checkinTime"></span></p>
-                            </div>
-                            <div class="checkin-actions">
-                                <button class="btn btn-primary" onclick="resetCheckinView()">
-                                    <i class="fas fa-qrcode"></i> Tiếp tục quét vé tiếp theo
-                                </button>
-                            </div>
+                        <div class="notification-list" id="notificationList">
+                            <div class="notification-loading">Đang tải...</div>
                         </div>
                     </div>
                 </div>
+                <a href="profile.html" class="user-profile">
+                    <div class="avatar-placeholder" id="userAvatar" aria-hidden="true">O</div>
+                    <span class="user-name" id="userName">Ban tổ chức</span>
+                </a>
             </div>
+        </header>
 
-            <div id="history-tab" class="qr-tab-content">
-                <div class="checkin-history">
-                    <div class="history-filters">
-                        <div class="filter-container">
-                            <div class="filter-group">
-                                <label for="historyEventFilter"><i class="fas fa-calendar-alt"></i> Sự kiện</label>
-                                <div class="input-wrapper">
-                                    <select id="historyEventFilter">
-                                        <option value="">Tất cả sự kiện</option>
-                                    </select>
+        <main id="mainContent" class="main-body">
+            <section id="qr-checkin-section" class="content-section active">
+                <div class="qr-checkin-container">
+                    <div class="section-header">
+                        <h2>Cổng Soát Vé QR Check-in</h2>
+                        <p>Xác thực chữ ký vé điện tử tức thì bằng camera hoặc mã vé định danh</p>
+                    </div>
+
+                    <div class="qr-tabs" role="tablist" aria-label="Chế độ soát vé QR">
+                        <button type="button" class="qr-tab active" data-tab="scan" role="tab" aria-selected="true">Quét QR Code</button>
+                        <button type="button" class="qr-tab" data-tab="history" role="tab" aria-selected="false">Lịch Sử Check-in</button>
+                    </div>
+
+                    <div id="scan-tab" class="qr-tab-content active" role="tabpanel">
+                        <div class="qr-scan-section">
+                            <div class="scan-methods">
+                                <div class="scan-method">
+                                    <h3><i class="fas fa-camera" aria-hidden="true"></i> Quét bằng Camera</h3>
+                                    <div class="camera-scanner">
+                                        <video id="qrVideo" class="qr-video" style="display: none;"></video>
+                                        <div id="qrScanResult" class="scan-result" style="display: none;" aria-live="polite"></div>
+
+                                        <div class="scanner-controls">
+                                            <button type="button" class="btn btn-primary" onclick="startQRScanner()" id="startScanBtn">
+                                                <i class="fas fa-camera" aria-hidden="true"></i> Bật Camera Quét
+                                            </button>
+                                            <button type="button" class="btn btn-outline" onclick="stopQRScanner()" id="stopScanBtn" style="display: none;">
+                                                <i class="fas fa-stop" aria-hidden="true"></i> Dừng Quét
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="scan-method">
+                                    <h3><i class="fas fa-keyboard" aria-hidden="true"></i> Nhập mã vé thủ công</h3>
+                                    <div class="manual-input">
+                                        <div class="form-group">
+                                            <label for="manualQRCode">Mã vé (VD: #12-E5-U3-A1B2C3):</label>
+                                            <input type="text" id="manualQRCode" placeholder="Nhập mã vé trên vé điện tử...">
+                                        </div>
+                                        <button type="button" class="btn btn-primary" onclick="processManualQRCode()">
+                                            <i class="fas fa-check" aria-hidden="true"></i> Xác Nhận Check-in
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
 
-                            <div class="filter-group">
-                                <label for="historyDateFilter"><i class="fas fa-calendar-day"></i> Ngày check-in</label>
-                                <div class="input-wrapper">
-                                    <input type="date" id="historyDateFilter">
+                            <div class="checkin-form" id="checkinForm" style="display: none;">
+                                <h3>Kết Quả Check-in Thành Công</h3>
+                                <div class="checkin-details">
+                                    <div class="form-group">
+                                        <label for="participantName">Người tham dự:</label>
+                                        <input type="text" id="participantName" readonly>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="participantEmail">Email:</label>
+                                        <input type="email" id="participantEmail" readonly>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="participantPhone">Số điện thoại:</label>
+                                        <input type="tel" id="participantPhone" readonly>
+                                    </div>
+                                    <div class="event-info">
+                                        <p><strong>Sự kiện:</strong> <span id="checkinEventName"></span></p>
+                                        <p><strong>Thời gian check-in:</strong> <span id="checkinTime" class="tabular-nums"></span></p>
+                                    </div>
+                                    <div class="checkin-actions">
+                                        <button type="button" class="btn btn-primary" onclick="resetCheckinView()">
+                                            <i class="fas fa-qrcode" aria-hidden="true"></i> Tiếp tục quét vé tiếp theo
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="history-tab" class="qr-tab-content" role="tabpanel">
+                        <div class="checkin-history">
+                            <div class="history-filters">
+                                <div class="filter-container">
+                                    <div class="filter-group">
+                                        <label for="historyEventFilter"><i class="fas fa-calendar-alt" aria-hidden="true"></i> Sự kiện</label>
+                                        <div class="input-wrapper">
+                                            <select id="historyEventFilter">
+                                                <option value="">Tất cả sự kiện</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div class="filter-group">
+                                        <label for="historyDateFilter"><i class="fas fa-calendar-day" aria-hidden="true"></i> Ngày check-in</label>
+                                        <div class="input-wrapper">
+                                            <input type="date" id="historyDateFilter">
+                                        </div>
+                                    </div>
+
+                                    <div class="filter-actions">
+                                        <button type="button" class="btn btn-primary" onclick="filterCheckinHistory()">
+                                            <i class="fas fa-filter" aria-hidden="true"></i> Lọc
+                                        </button>
+                                        <button type="button" class="btn btn-outline" onclick="resetFilters()">
+                                            <i class="fas fa-redo" aria-hidden="true"></i> Đặt lại
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
 
-                            <div class="filter-actions">
-                                <button class="btn btn-primary" onclick="filterCheckinHistory()">
-                                    <i class="fas fa-filter"></i> Lọc
-                                </button>
-                                <button class="btn btn-outline" onclick="resetFilters()">
-                                    <i class="fas fa-redo"></i> Đặt lại
-                                </button>
+                            <div class="history-stats">
+                                <div class="stat-card">
+                                    <div class="stat-icon" aria-hidden="true"><i class="fas fa-user-check" aria-hidden="true"></i></div>
+                                    <div class="stat-info"><h3 id="totalCheckins" class="tabular-nums">0</h3><p>Tổng lượt check-in</p></div>
+                                </div>
+                                <div class="stat-card">
+                                    <div class="stat-icon" aria-hidden="true"><i class="fas fa-clock" aria-hidden="true"></i></div>
+                                    <div class="stat-info"><h3 id="todayCheckins" class="tabular-nums">0</h3><p>Check-in hôm nay</p></div>
+                                </div>
+                                <div class="stat-card">
+                                    <div class="stat-icon" aria-hidden="true"><i class="fas fa-calendar-day" aria-hidden="true"></i></div>
+                                    <div class="stat-info"><h3 id="activeEvents" class="tabular-nums">0</h3><p>Sự kiện có check-in</p></div>
+                                </div>
+                            </div>
+
+                            <div class="history-table">
+                                <table class="checkin-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Mã vé</th>
+                                            <th>Người tham dự</th>
+                                            <th>Email</th>
+                                            <th>Sự kiện</th>
+                                            <th>Thời gian Check-in</th>
+                                            <th>Trạng thái</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="checkinTableBody"></tbody>
+                                </table>
                             </div>
                         </div>
                     </div>
 
-                    <div class="history-stats">
-                        <div class="stat-card">
-                            <div class="stat-icon"><i class="fas fa-user-check"></i></div>
-                            <div class="stat-info"><h3 id="totalCheckins">0</h3><p>Tổng lượt check-in</p></div>
-                        </div>
-                        <div class="stat-card">
-                            <div class="stat-icon"><i class="fas fa-clock"></i></div>
-                            <div class="stat-info"><h3 id="todayCheckins">0</h3><p>Check-in hôm nay</p></div>
-                        </div>
-                        <div class="stat-card">
-                            <div class="stat-icon"><i class="fas fa-calendar-day"></i></div>
-                            <div class="stat-info"><h3 id="activeEvents">0</h3><p>Sự kiện có check-in</p></div>
-                        </div>
-                    </div>
-
-                    <div class="history-table">
-                        <table class="checkin-table">
-                            <thead>
-                            <tr>
-                                <th>Mã vé</th>
-                                <th>Người tham dự</th>
-                                <th>Email</th>
-                                <th>Sự kiện</th>
-                                <th>Thời gian Check-in</th>
-                                <th>Trạng thái</th>
-                            </tr>
-                            </thead>
-                            <tbody id="checkinTableBody"></tbody>
-                        </table>
-                    </div>
                 </div>
-            </div>
+            </section>
+        </main>
+    </div>
 
-        </div>
-    </section>
-</div>
-
-<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
-<script src="../../js/core/api.js"></script>
-<script src="../../js/core/auth.js"></script>
-<script src="../../js/core/notifications.js"></script>
-<script src="../../js/core/websocket.js"></script>
-<script src="../../js/admin/qr-checkin.js"></script>
-<script src="../../js/core/chatbot.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
+    <script src="../../js/core/api.js"></script>
+    <script src="../../js/core/auth.js"></script>
+    <script src="../../js/core/ui-shell.js"></script>
+    <script src="../../js/core/notifications.js"></script>
+    <script src="../../js/core/websocket.js"></script>
+    <script src="../../js/admin/qr-checkin.js"></script>
+    <script src="../../js/core/chatbot.js"></script>
 </body>
+
 </html>

@@ -5,72 +5,76 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Vé Của Tôi - EventQR</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../../css/admin/dashboard.css">
-    <link rel="stylesheet" href="../../css/user/my-tickets.css">
     <link rel="stylesheet" href="../../css/design-system.css">
+    <link rel="stylesheet" href="../../css/layout.css">
+    <link rel="stylesheet" href="../../css/user/my-tickets.css">
     <link rel="stylesheet" href="../../css/chatbot.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 
 <body>
-    <div class="sidebar">
+    <a href="#mainContent" class="skip-link">Chuyển đến nội dung chính</a>
+
+    <aside class="sidebar" aria-label="Điều hướng chính">
         <div class="sidebar-header">
             <div class="logo">
-                <i class="fas fa-qrcode"></i>
+                <i class="fas fa-qrcode" aria-hidden="true"></i>
                 <span>EventQR</span>
             </div>
-            <button class="sidebar-toggle" id="sidebarToggle">
-                <i class="fas fa-bars"></i>
+            <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-label="Thu gọn thanh điều hướng" aria-expanded="true">
+                <i class="fas fa-bars" aria-hidden="true"></i>
             </button>
         </div>
 
-        <div class="sidebar-menu">
+        <nav class="sidebar-menu" aria-label="Danh mục Người tham dự">
             <a href="index.html" class="menu-link">
-                <i class="fas fa-compass"></i>
+                <i class="fas fa-compass" aria-hidden="true"></i>
                 <span>Khám Phá Sự Kiện</span>
             </a>
-            <a href="tickets.html" class="menu-link active">
-                <i class="fas fa-ticket-alt"></i>
+            <a href="tickets.html" class="menu-link active" aria-current="page">
+                <i class="fas fa-ticket-alt" aria-hidden="true"></i>
                 <span>Vé Của Tôi</span>
             </a>
             <a href="feedback.html" class="menu-link">
-                <i class="fas fa-comments"></i>
+                <i class="fas fa-comments" aria-hidden="true"></i>
                 <span>Đánh Giá</span>
             </a>
             <a href="profile.html" class="menu-link">
-                <i class="fas fa-user-cog"></i>
+                <i class="fas fa-user-cog" aria-hidden="true"></i>
                 <span>Hồ Sơ</span>
             </a>
-        </div>
+        </nav>
         <div class="sidebar-footer">
-            <button class="logout-btn" onclick="handleLogout()">
-                <i class="fas fa-sign-out-alt"></i>
+            <button type="button" class="logout-btn" onclick="handleLogout()">
+                <i class="fas fa-sign-out-alt" aria-hidden="true"></i>
                 <span>Đăng Xuất</span>
             </button>
         </div>
-    </div>
+    </aside>
 
     <div class="main-content">
         <header class="header">
             <div class="header-left">
-                <button class="mobile-menu-btn" id="mobileMenuBtn">
-                    <i class="fas fa-bars"></i>
+                <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Mở menu điều hướng" aria-expanded="false">
+                    <i class="fas fa-bars" aria-hidden="true"></i>
                 </button>
                 <h1 id="pageTitle">Vé Của Tôi</h1>
             </div>
             <div class="header-right">
                 <div class="notifications">
-                    <button class="notification-btn" id="notificationBtn" onclick="toggleNotificationPanel()">
-                        <i class="fas fa-bell"></i>
+                    <button type="button" class="notification-btn" id="notificationBtn" onclick="toggleNotificationPanel()" aria-label="Xem thông báo" aria-expanded="false">
+                        <i class="fas fa-bell" aria-hidden="true"></i>
                         <span class="notification-badge" id="notification-badge" style="display: none;">0</span>
                     </button>
-                    <div class="notification-panel" id="notificationPanel">
+                    <div class="notification-panel" id="notificationPanel" role="region" aria-label="Danh sách thông báo">
                         <div class="notification-header">
                             <h3>Thông báo</h3>
-                            <button class="mark-all-read-btn" onclick="markAllNotificationsAsRead()">
+                            <button type="button" class="mark-all-read-btn" onclick="markAllNotificationsAsRead()">
                                 Đánh dấu tất cả đã đọc
                             </button>
                         </div>
@@ -79,182 +83,187 @@
                         </div>
                     </div>
                 </div>
-                <a href="profile.html" class="user-profile" style="text-decoration: none; color: inherit;">
-                    <div class="avatar-placeholder" id="userAvatar">U</div>
+                <a href="profile.html" class="user-profile">
+                    <div class="avatar-placeholder" id="userAvatar" aria-hidden="true">U</div>
                     <span class="user-name" id="userName">Người dùng</span>
                 </a>
             </div>
         </header>
 
-        <section id="my-tickets-section" class="content-section tickets-section active" style="display: block;">
-            <header class="tickets-hero">
-                <div class="hero-left">
-                    <h1>Vé Điện Tử Của Tôi</h1>
-                    <p>Xuất trình mã QR ký số tại cổng sự kiện để check-in nhanh chóng và an toàn.</p>
-                </div>
-                <div class="hero-right">
-                    <div class="stat">
-                        <span class="label">Sắp diễn ra</span>
-                        <span class="value" id="stat-upcoming">0</span>
+        <main id="mainContent" class="main-body">
+            <section id="my-tickets-section" class="content-section tickets-section active">
+                <div class="tickets-hero">
+                    <div class="hero-left">
+                        <h2>Vé Điện Tử Của Tôi</h2>
+                        <p>Xuất trình mã QR ký số tại cổng sự kiện để check-in nhanh chóng và an toàn.</p>
                     </div>
-                    <div class="stat">
-                        <span class="label">Đang diễn ra</span>
-                        <span class="value" id="stat-ongoing">0</span>
-                    </div>
-                    <div class="stat">
-                        <span class="label">Đã kết thúc</span>
-                        <span class="value" id="stat-ended">0</span>
-                    </div>
-                    <div class="stat">
-                        <span class="label">Đã hủy</span>
-                        <span class="value" id="stat-canceled">0</span>
-                    </div>
-                </div>
-            </header>
-
-            <div class="tickets-toolbar">
-                <div class="tabs" role="tablist" aria-label="Bộ lọc vé">
-                    <button class="tab active" data-filter="all">Tất cả</button>
-                    <button class="tab" data-filter="upcoming">Sắp diễn ra</button>
-                    <button class="tab" data-filter="ongoing">Đang diễn ra</button>
-                    <button class="tab" data-filter="ended">Đã kết thúc</button>
-                    <button class="tab" data-filter="cancelled">Đã hủy</button>
-                </div>
-
-                <div class="tools-right">
-                    <div class="search">
-                        <i class="fas fa-search"></i>
-                        <input id="tk-search" type="text" placeholder="Tìm theo sự kiện, mã vé, địa điểm...">
-                    </div>
-
-                    <div class="select">
-                        <i class="fas fa-sort-amount-down"></i>
-                        <select id="tk-sort">
-                            <option value="date_desc">Mới nhất</option>
-                            <option value="date_asc">Cũ nhất</option>
-                            <option value="name_asc">Tên A → Z</option>
-                            <option value="name_desc">Tên Z → A</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-
-            <div id="tickets-grid" class="grid">
-                <div class="eqr-empty-box" style="grid-column: 1 / -1;">
-                    <i class="fas fa-spinner fa-spin"></i>
-                    <p>Đang tải danh sách vé điện tử của bạn...</p>
-                </div>
-            </div>
-        </section>
-
-        <!-- Ticket Detail & Signed QR Modal -->
-        <div id="ticketDetailModal" class="ticket-modal">
-            <div class="ticket-modal-overlay" onclick="closeTicketDetail()"></div>
-            <div class="ticket-modal-content">
-                <button class="ticket-modal-close" onclick="closeTicketDetail()">
-                    <i class="fas fa-times"></i>
-                </button>
-
-                <div class="ticket-detail-header">
-                    <h2 id="modal-event-name">Chi tiết vé</h2>
-                    <span id="modal-status-badge" class="eqr-badge eqr-badge-info">Hợp lệ</span>
-                </div>
-
-                <div class="ticket-detail-body">
-                    <div class="qr-section">
-                        <div class="qr-code-wrapper" style="display:flex; justify-content:center; padding:16px; background:#fff; border-radius:12px; border:1px solid var(--eqr-border);">
-                            <div id="modal-qrcode"></div>
+                    <div class="hero-right">
+                        <div class="stat">
+                            <span class="label">Sắp diễn ra</span>
+                            <span class="value tabular-nums" id="stat-upcoming">0</span>
                         </div>
-                        <p class="qr-instruction" style="margin-top:10px; font-weight:600; color:var(--eqr-primary);" id="modal-ticket-code">#--</p>
-                        <p class="qr-instruction">Xuất trình mã QR hoặc mã định danh trên tại quầy Check-in</p>
-                        <div class="qr-actions">
-                            <button class="btn-download-qr" type="button" onclick="downloadModalQR()">
-                                <i class="fas fa-download"></i> Tải ảnh QR
-                            </button>
-                            <button class="btn-print-qr" type="button" onclick="printModalQR()">
-                                <i class="fas fa-print"></i> In mã QR
-                            </button>
+                        <div class="stat">
+                            <span class="label">Đang diễn ra</span>
+                            <span class="value tabular-nums" id="stat-ongoing">0</span>
                         </div>
-                    </div>
-
-                    <div class="info-section">
-                        <h3><i class="fas fa-ticket-alt"></i> Thông tin vé điện tử</h3>
-                        <div class="info-grid">
-                            <div class="info-item">
-                                <span class="info-label">Mã vé</span>
-                                <span class="info-value" id="modal-order-id">#--</span>
-                            </div>
-                            <div class="info-item">
-                                <span class="info-label">Hạng vé</span>
-                                <span class="info-value" id="modal-seat">REGULAR</span>
-                            </div>
-                            <div class="info-item">
-                                <span class="info-label">Trạng thái Check-in</span>
-                                <span class="info-value" id="modal-checkin-state">Chưa check-in</span>
-                            </div>
-                            <div class="info-item">
-                                <span class="info-label">Trạng thái vé</span>
-                                <span class="info-value" id="modal-ticket-status">Đã xác nhận</span>
-                            </div>
+                        <div class="stat">
+                            <span class="label">Đã kết thúc</span>
+                            <span class="value tabular-nums" id="stat-ended">0</span>
                         </div>
-                    </div>
-
-                    <div class="info-section">
-                        <h3><i class="fas fa-calendar-alt"></i> Thông tin sự kiện & người tham dự</h3>
-                        <div class="info-list">
-                            <div class="info-row">
-                                <i class="fas fa-calendar"></i>
-                                <div>
-                                    <span class="info-label">Thời gian</span>
-                                    <span class="info-value" id="modal-datetime">-</span>
-                                </div>
-                            </div>
-                            <div class="info-row">
-                                <i class="fas fa-location-dot"></i>
-                                <div>
-                                    <span class="info-label">Địa điểm</span>
-                                    <span class="info-value" id="modal-venue">-</span>
-                                </div>
-                            </div>
-                            <div class="info-row">
-                                <i class="fas fa-user"></i>
-                                <div>
-                                    <span class="info-label">Người tham dự</span>
-                                    <span class="info-value" id="modal-attendee">-</span>
-                                </div>
-                            </div>
-                            <div class="info-row">
-                                <i class="fas fa-envelope"></i>
-                                <div>
-                                    <span class="info-label">Email</span>
-                                    <span class="info-value" id="modal-email">-</span>
-                                </div>
-                            </div>
-                            <div class="info-row">
-                                <i class="fas fa-phone"></i>
-                                <div>
-                                    <span class="info-label">Số điện thoại</span>
-                                    <span class="info-value" id="modal-phone">-</span>
-                                </div>
-                            </div>
+                        <div class="stat">
+                            <span class="label">Đã hủy</span>
+                            <span class="value tabular-nums" id="stat-canceled">0</span>
                         </div>
                     </div>
                 </div>
 
-                <div class="ticket-modal-footer">
-                    <button class="btn-secondary" type="button" onclick="closeTicketDetail()">Đóng</button>
-                    <button class="btn-primary" type="button" onclick="downloadTicketPDF()">
-                        <i class="fas fa-file-pdf"></i> Tải Vé PDF
+                <div class="tickets-toolbar">
+                    <div class="tabs" role="tablist" aria-label="Bộ lọc vé">
+                        <button type="button" class="tab active" data-filter="all" role="tab" aria-selected="true">Tất cả</button>
+                        <button type="button" class="tab" data-filter="upcoming" role="tab" aria-selected="false">Sắp diễn ra</button>
+                        <button type="button" class="tab" data-filter="ongoing" role="tab" aria-selected="false">Đang diễn ra</button>
+                        <button type="button" class="tab" data-filter="ended" role="tab" aria-selected="false">Đã kết thúc</button>
+                        <button type="button" class="tab" data-filter="cancelled" role="tab" aria-selected="false">Đã hủy</button>
+                    </div>
+
+                    <div class="tools-right">
+                        <div class="search">
+                            <i class="fas fa-search" aria-hidden="true"></i>
+                            <label for="tk-search" class="sr-only">Tìm kiếm vé</label>
+                            <input id="tk-search" type="text" placeholder="Tìm theo sự kiện, mã vé, địa điểm...">
+                        </div>
+
+                        <div class="select">
+                            <i class="fas fa-sort-amount-down" aria-hidden="true"></i>
+                            <label for="tk-sort" class="sr-only">Sắp xếp vé</label>
+                            <select id="tk-sort">
+                                <option value="date_desc">Mới nhất</option>
+                                <option value="date_asc">Cũ nhất</option>
+                                <option value="name_asc">Tên A → Z</option>
+                                <option value="name_desc">Tên Z → A</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="tickets-grid" class="grid">
+                    <div class="eqr-empty-box" style="grid-column: 1 / -1;">
+                        <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+                        <p>Đang tải danh sách vé điện tử của bạn...</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Ticket Detail & Signed QR Modal -->
+            <div id="ticketDetailModal" class="ticket-modal" role="dialog" aria-modal="true" aria-labelledby="modal-event-name">
+                <div class="ticket-modal-overlay" onclick="closeTicketDetail()" aria-hidden="true"></div>
+                <div class="ticket-modal-content">
+                    <button type="button" class="ticket-modal-close" onclick="closeTicketDetail()" aria-label="Đóng chi tiết vé">
+                        <i class="fas fa-times" aria-hidden="true"></i>
                     </button>
+
+                    <div class="ticket-detail-header">
+                        <h2 id="modal-event-name">Chi tiết vé</h2>
+                        <span id="modal-status-badge" class="eqr-badge eqr-badge-info">Hợp lệ</span>
+                    </div>
+
+                    <div class="ticket-detail-body">
+                        <div class="qr-section">
+                            <div class="qr-code-wrapper">
+                                <div id="modal-qrcode"></div>
+                            </div>
+                            <p class="qr-code-display" id="modal-ticket-code">#--</p>
+                            <p class="qr-instruction">Xuất trình mã QR hoặc mã định danh trên tại quầy Check-in</p>
+                            <div class="qr-actions">
+                                <button class="btn-download-qr" type="button" onclick="downloadModalQR()">
+                                    <i class="fas fa-download" aria-hidden="true"></i> Tải ảnh QR
+                                </button>
+                                <button class="btn-print-qr" type="button" onclick="printModalQR()">
+                                    <i class="fas fa-print" aria-hidden="true"></i> In mã QR
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="info-section">
+                            <h3><i class="fas fa-ticket-alt" aria-hidden="true"></i> Thông tin vé điện tử</h3>
+                            <div class="info-grid">
+                                <div class="info-item">
+                                    <span class="info-label">Mã vé</span>
+                                    <span class="info-value" id="modal-order-id">#--</span>
+                                </div>
+                                <div class="info-item">
+                                    <span class="info-label">Hạng vé</span>
+                                    <span class="info-value" id="modal-seat">REGULAR</span>
+                                </div>
+                                <div class="info-item">
+                                    <span class="info-label">Trạng thái Check-in</span>
+                                    <span class="info-value" id="modal-checkin-state">Chưa check-in</span>
+                                </div>
+                                <div class="info-item">
+                                    <span class="info-label">Trạng thái vé</span>
+                                    <span class="info-value" id="modal-ticket-status">Đã xác nhận</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="info-section">
+                            <h3><i class="fas fa-calendar-alt" aria-hidden="true"></i> Thông tin sự kiện &amp; người tham dự</h3>
+                            <div class="info-list">
+                                <div class="info-row">
+                                    <i class="fas fa-calendar" aria-hidden="true"></i>
+                                    <div>
+                                        <span class="info-label">Thời gian</span>
+                                        <span class="info-value tabular-nums" id="modal-datetime">-</span>
+                                    </div>
+                                </div>
+                                <div class="info-row">
+                                    <i class="fas fa-location-dot" aria-hidden="true"></i>
+                                    <div>
+                                        <span class="info-label">Địa điểm</span>
+                                        <span class="info-value" id="modal-venue">-</span>
+                                    </div>
+                                </div>
+                                <div class="info-row">
+                                    <i class="fas fa-user" aria-hidden="true"></i>
+                                    <div>
+                                        <span class="info-label">Người tham dự</span>
+                                        <span class="info-value" id="modal-attendee">-</span>
+                                    </div>
+                                </div>
+                                <div class="info-row">
+                                    <i class="fas fa-envelope" aria-hidden="true"></i>
+                                    <div>
+                                        <span class="info-label">Email</span>
+                                        <span class="info-value" id="modal-email">-</span>
+                                    </div>
+                                </div>
+                                <div class="info-row">
+                                    <i class="fas fa-phone" aria-hidden="true"></i>
+                                    <div>
+                                        <span class="info-label">Số điện thoại</span>
+                                        <span class="info-value tabular-nums" id="modal-phone">-</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ticket-modal-footer">
+                        <button class="btn btn-secondary" type="button" onclick="closeTicketDetail()">Đóng</button>
+                        <button class="btn btn-primary" type="button" onclick="downloadTicketPDF()">
+                            <i class="fas fa-file-pdf" aria-hidden="true"></i> Tải Vé PDF
+                        </button>
+                    </div>
                 </div>
             </div>
-        </div>
+        </main>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
     <script src="../../js/core/api.js"></script>
     <script src="../../js/core/auth.js"></script>
+    <script src="../../js/core/ui-shell.js"></script>
     <script src="../../js/core/notifications.js"></script>
     <script src="../../js/core/websocket.js"></script>
     <script src="../../js/user/my-tickets.js"></script>
