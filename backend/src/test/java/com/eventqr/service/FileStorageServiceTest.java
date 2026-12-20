@@ -96,6 +96,32 @@ class FileStorageServiceTest {
     }
 
     @Test
+    void saveFile_whenSvgExtension_shouldThrow() {
+        MultipartFile svgFile = createMultipartFile("evil.svg", "image/svg+xml", "<svg/>".getBytes());
+        assertThrows(IllegalArgumentException.class, () -> fileStorageService.saveFile(svgFile));
+    }
+
+    @Test
+    void saveFile_whenExtensionlessSvgMime_shouldThrow() {
+        MultipartFile svgFile = createMultipartFile("payload", "image/svg+xml", "<svg onload='alert(1)'/>".getBytes());
+        assertThrows(IllegalArgumentException.class, () -> fileStorageService.saveFile(svgFile));
+    }
+
+    @Test
+    void deleteFile_whenOutsideUploadDirectory_shouldNotDelete() throws IOException {
+        Path outsideDir = Files.createTempDirectory("outside-root");
+        Path outsideFile = outsideDir.resolve("protected.txt");
+        Files.writeString(outsideFile, "keep");
+        try {
+            fileStorageService.deleteFile(outsideFile.toString());
+            assertTrue(Files.exists(outsideFile));
+        } finally {
+            Files.deleteIfExists(outsideFile);
+            Files.deleteIfExists(outsideDir);
+        }
+    }
+
+    @Test
     void deleteFile_whenPathIsNull_shouldDoNothing() {
         fileStorageService.deleteFile(null);
     }

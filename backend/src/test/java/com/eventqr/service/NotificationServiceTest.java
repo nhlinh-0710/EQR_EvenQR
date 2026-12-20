@@ -1,5 +1,8 @@
 package com.eventqr.service;
 
+import com.eventqr.exception.BusinessValidationException;
+import com.eventqr.exception.ForbiddenOperationException;
+import com.eventqr.exception.ResourceNotFoundException;
 import com.eventqr.model.Notification;
 import com.eventqr.repository.NotificationRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -189,14 +192,26 @@ class NotificationServiceTest {
     void markAsRead_notificationNotFound() {
         when(notificationRepository.findById(999L)).thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class, () -> notificationService.markAsRead(999L, 1L));
+        assertThrows(ResourceNotFoundException.class, () -> notificationService.markAsRead(999L, 1L));
     }
 
     @Test
     void markAsRead_userIdMismatch() {
         when(notificationRepository.findById(100L)).thenReturn(Optional.of(savedNotification));
 
-        assertThrows(IllegalStateException.class, () -> notificationService.markAsRead(100L, 99L));
+        assertThrows(ForbiddenOperationException.class, () -> notificationService.markAsRead(100L, 99L));
+    }
+
+    @Test
+    void markAllAsRead_success() {
+        when(notificationRepository.markAllAsReadByUserId(1L)).thenReturn(3);
+
+        assertEquals(3, notificationService.markAllAsRead(1L));
+    }
+
+    @Test
+    void markAllAsRead_nullUserId_throwsBusinessValidationException() {
+        assertThrows(BusinessValidationException.class, () -> notificationService.markAllAsRead(null));
     }
 
     @Test

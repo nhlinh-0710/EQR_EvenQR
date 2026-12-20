@@ -1,17 +1,14 @@
 package com.eventqr.controller;
 
-import com.eventqr.dto.CheckinResponse;
 import com.eventqr.dto.CheckInHistoryResponse;
-import com.eventqr.dto.QrCheckinPayload;
+import com.eventqr.dto.CheckinResponse;
+import com.eventqr.exception.BusinessValidationException;
+import com.eventqr.exception.ForbiddenOperationException;
 import com.eventqr.model.Account;
 import com.eventqr.model.CheckInHistory;
 import com.eventqr.model.Event;
 import com.eventqr.model.EventTicket;
-import com.eventqr.repository.AccountRepository;
-import com.eventqr.repository.CheckinRepository;
-import com.eventqr.repository.EventRepository;
-import com.eventqr.repository.EventTicketRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.eventqr.service.CheckInService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,354 +17,121 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.ResponseEntity;
 
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class CheckInControllerTest {
 
     @Mock
-    private EventTicketRepository ticketRepo;
-
-    @Mock
-    private EventRepository eventRepo;
-
-    @Mock
-    private AccountRepository accountRepo;
-
-    @Mock
-    private CheckinRepository checkRepo;
-
-    @Mock
-    private ObjectMapper mapper;
+    private CheckInService checkInService;
 
     @InjectMocks
     private CheckInController controller;
 
-    private EventTicket ticket;
-    private Event event;
-    private Account user;
-    private QrCheckinPayload payload;
-    private final Long ticketId = 1L;
-    private final Long eventId = 10L;
-    private final Long userId = 100L;
-    private final Long organizerId = 50L;
-    private String validBase64Payload;
+    private CheckinResponse sampleResponse;
+    private CheckInHistoryResponse sampleHistory;
 
     @BeforeEach
-    void setUp() throws Exception {
-        ticket = new EventTicket();
-        ticket.setTicketId(ticketId);
-        ticket.setEventId(eventId);
-        ticket.setUserId(userId);
-        ticket.setName("Test User");
-        ticket.setEmail("test@example.com");
-        ticket.setPhone("0123456789");
-
-        event = new Event();
-        event.setEventId(eventId);
-        event.setOrganizerId(organizerId);
+    void setUp() {
+        Event event = new Event();
+        event.setEventId(10L);
+        event.setOrganizerId(50L);
         event.setTitle("Test Event");
 
-        user = new Account();
-        user.setId(userId);
+        EventTicket ticket = new EventTicket();
+        ticket.setTicketId(1L);
+        ticket.setEventId(10L);
+        ticket.setUserId(100L);
+        ticket.setName("Test User");
+
+        Account user = new Account();
+        user.setId(100L);
         user.setName("Test User");
         user.setEmail("test@example.com");
-        user.setPhone("0123456789");
 
-        payload = new QrCheckinPayload();
-        payload.setTicketId(ticketId);
-        payload.setEventId(eventId);
-        payload.setUserId(userId);
-
-        String json = "{\"ticket_id\":1,\"event_id\":10,\"user_id\":100}";
-        validBase64Payload = Base64.getEncoder().encodeToString(json.getBytes());
+        sampleResponse = new CheckinResponse(event, ticket, user);
+        sampleHistory = new CheckInHistoryResponse(new CheckInHistory(ticket, 100L, 10L), event, user);
     }
 
     @Test
-    void checkIn_success() throws Exception {
-        when(mapper.readValue(anyString(), eq(QrCheckinPayload.class))).thenReturn(payload);
-        when(ticketRepo.findById(ticketId)).thenReturn(Optional.of(ticket));
-        when(eventRepo.findById(eventId)).thenReturn(Optional.of(event));
-        when(accountRepo.findById(userId)).thenReturn(Optional.of(user));
-        when(checkRepo.existsByTicket_TicketId(ticketId)).thenReturn(false);
+    void checkIn_whenValidPayload_shouldReturnOk() {
+        when(checkInService.checkInByPayload("base64-payload", null)).thenReturn(sampleResponse);
 
-        ResponseEntity<?> response = controller.checkIn(validBase64Payload);
+        ResponseEntity<?> response = controller.checkIn("base64-payload");
 
         assertEquals(200, response.getStatusCode().value());
-        assertInstanceOf(CheckinResponse.class, response.getBody());
-        verify(checkRepo).save(any(CheckInHistory.class));
+        assertEquals(sampleResponse, response.getBody());
+        verify(checkInService).checkInByPayload("base64-payload", null);
     }
 
     @Test
-    void checkIn_base64DecodeError() {
-        ResponseEntity<?> response = controller.checkIn("!!!invalid-base64!!!");
+    void checkInPost_whenValidBody_shouldDelegateToService() {
+        when(checkInService.checkInByPayload("base64-payload", null)).thenReturn(sampleResponse);
 
-        assertEquals(400, response.getStatusCode().value());
-        Map<String, Object> body = (Map<String, Object>) response.getBody();
-        assertFalse((Boolean) body.get("success"));
-    }
-
-    @Test
-    void checkIn_ticketNotFound() throws Exception {
-        when(mapper.readValue(anyString(), eq(QrCheckinPayload.class))).thenReturn(payload);
-        when(ticketRepo.findById(ticketId)).thenReturn(Optional.empty());
-
-        ResponseEntity<?> response = controller.checkIn(validBase64Payload);
-
-        assertEquals(400, response.getStatusCode().value());
-        Map<String, Object> body = (Map<String, Object>) response.getBody();
-        assertFalse((Boolean) body.get("success"));
-        assertEquals("Vé không tồn tại!", body.get("message"));
-    }
-
-    @Test
-    void checkIn_eventNotFound() throws Exception {
-        when(mapper.readValue(anyString(), eq(QrCheckinPayload.class))).thenReturn(payload);
-        when(ticketRepo.findById(ticketId)).thenReturn(Optional.of(ticket));
-        when(eventRepo.findById(eventId)).thenReturn(Optional.empty());
-
-        ResponseEntity<?> response = controller.checkIn(validBase64Payload);
-
-        assertEquals(400, response.getStatusCode().value());
-        Map<String, Object> body = (Map<String, Object>) response.getBody();
-        assertEquals("Sự kiện không tồn tại!", body.get("message"));
-    }
-
-    @Test
-    void checkIn_ticketNotBelongToEvent() throws Exception {
-        ticket.setEventId(999L);
-        when(mapper.readValue(anyString(), eq(QrCheckinPayload.class))).thenReturn(payload);
-        when(ticketRepo.findById(ticketId)).thenReturn(Optional.of(ticket));
-        when(eventRepo.findById(eventId)).thenReturn(Optional.of(event));
-
-        ResponseEntity<?> response = controller.checkIn(validBase64Payload);
-
-        assertEquals(400, response.getStatusCode().value());
-        Map<String, Object> body = (Map<String, Object>) response.getBody();
-        assertEquals("Vé không thuộc sự kiện này!", body.get("message"));
-    }
-
-    @Test
-    void checkIn_userNotFound() throws Exception {
-        when(mapper.readValue(anyString(), eq(QrCheckinPayload.class))).thenReturn(payload);
-        when(ticketRepo.findById(ticketId)).thenReturn(Optional.of(ticket));
-        when(eventRepo.findById(eventId)).thenReturn(Optional.of(event));
-        when(accountRepo.findById(userId)).thenReturn(Optional.empty());
-
-        ResponseEntity<?> response = controller.checkIn(validBase64Payload);
-
-        assertEquals(400, response.getStatusCode().value());
-        Map<String, Object> body = (Map<String, Object>) response.getBody();
-        assertEquals("Người dùng không tồn tại!", body.get("message"));
-    }
-
-    @Test
-    void checkIn_alreadyCheckedIn() throws Exception {
-        when(mapper.readValue(anyString(), eq(QrCheckinPayload.class))).thenReturn(payload);
-        when(ticketRepo.findById(ticketId)).thenReturn(Optional.of(ticket));
-        when(eventRepo.findById(eventId)).thenReturn(Optional.of(event));
-        when(accountRepo.findById(userId)).thenReturn(Optional.of(user));
-        when(checkRepo.existsByTicket_TicketId(ticketId)).thenReturn(true);
-
-        ResponseEntity<?> response = controller.checkIn(validBase64Payload);
-
-        assertEquals(400, response.getStatusCode().value());
-        Map<String, Object> body = (Map<String, Object>) response.getBody();
-        assertEquals("Vé này đã check-in trước đó!", body.get("message"));
-    }
-
-    @Test
-    void checkIn_genericException() throws Exception {
-        when(mapper.readValue(anyString(), eq(QrCheckinPayload.class))).thenThrow(new RuntimeException("Lỗi hệ thống!"));
-
-        ResponseEntity<?> response = controller.checkIn(validBase64Payload);
-
-        assertEquals(500, response.getStatusCode().value());
-        Map<String, Object> body = (Map<String, Object>) response.getBody();
-        assertEquals("Lỗi hệ thống!", body.get("message"));
-        assertFalse((Boolean) body.get("success"));
-    }
-
-    @Test
-    void checkInByCode_success() {
-        String code = ticketId + "-E" + eventId + "-U" + userId;
-        when(ticketRepo.findById(ticketId)).thenReturn(Optional.of(ticket));
-        when(eventRepo.findById(eventId)).thenReturn(Optional.of(event));
-        when(accountRepo.findById(userId)).thenReturn(Optional.of(user));
-        when(checkRepo.existsByTicket_TicketId(ticketId)).thenReturn(false);
-
-        ResponseEntity<?> response = controller.checkInByCode(code);
+        ResponseEntity<?> response = controller.checkInPost(Map.of("payload", "base64-payload"));
 
         assertEquals(200, response.getStatusCode().value());
-        assertInstanceOf(CheckinResponse.class, response.getBody());
-        verify(checkRepo).save(any(CheckInHistory.class));
+        assertEquals(sampleResponse, response.getBody());
     }
 
     @Test
-    void checkInByCode_invalidQrFormat() {
-        String code = "invalid-format";
+    void checkIn_whenInvalidPayload_shouldPropagateBusinessValidationException() {
+        when(checkInService.checkInByPayload("bad", null))
+                .thenThrow(new BusinessValidationException("Mã QR không đúng định dạng Base64!"));
 
-        ResponseEntity<?> response = controller.checkInByCode(code);
-
-        assertEquals(400, response.getStatusCode().value());
-        Map<String, Object> body = (Map<String, Object>) response.getBody();
-        assertEquals("Mã QR không hợp lệ!", body.get("message"));
+        assertThrows(BusinessValidationException.class, () -> controller.checkIn("bad"));
     }
 
     @Test
-    void checkInByCode_ticketNotFound() {
-        String code = ticketId + "-E" + eventId + "-U" + userId;
-        when(ticketRepo.findById(ticketId)).thenReturn(Optional.empty());
+    void checkInByCode_whenValidCode_shouldReturnOk() {
+        when(checkInService.checkInByCode("#1-E10-U100", null)).thenReturn(sampleResponse);
 
-        ResponseEntity<?> response = controller.checkInByCode(code);
-
-        assertEquals(400, response.getStatusCode().value());
-        Map<String, Object> body = (Map<String, Object>) response.getBody();
-        assertEquals("Vé không tồn tại!", body.get("message"));
-    }
-
-    @Test
-    void checkInByCode_eventNotFound() {
-        String code = ticketId + "-E" + eventId + "-U" + userId;
-        when(ticketRepo.findById(ticketId)).thenReturn(Optional.of(ticket));
-        when(eventRepo.findById(eventId)).thenReturn(Optional.empty());
-
-        ResponseEntity<?> response = controller.checkInByCode(code);
-
-        assertEquals(400, response.getStatusCode().value());
-        Map<String, Object> body = (Map<String, Object>) response.getBody();
-        assertEquals("Sự kiện không tồn tại!", body.get("message"));
-    }
-
-    @Test
-    void checkInByCode_userNotFound() {
-        String code = ticketId + "-E" + eventId + "-U" + userId;
-        when(ticketRepo.findById(ticketId)).thenReturn(Optional.of(ticket));
-        when(eventRepo.findById(eventId)).thenReturn(Optional.of(event));
-        when(accountRepo.findById(userId)).thenReturn(Optional.empty());
-
-        ResponseEntity<?> response = controller.checkInByCode(code);
-
-        assertEquals(400, response.getStatusCode().value());
-        Map<String, Object> body = (Map<String, Object>) response.getBody();
-        assertEquals("Người dùng không tồn tại!", body.get("message"));
-    }
-
-    @Test
-    void checkInByCode_wrongEvent() {
-        ticket.setEventId(999L);
-        String code = ticketId + "-E" + eventId + "-U" + userId;
-        when(ticketRepo.findById(ticketId)).thenReturn(Optional.of(ticket));
-        when(eventRepo.findById(eventId)).thenReturn(Optional.of(event));
-        when(accountRepo.findById(userId)).thenReturn(Optional.of(user));
-
-        ResponseEntity<?> response = controller.checkInByCode(code);
-
-        assertEquals(400, response.getStatusCode().value());
-        Map<String, Object> body = (Map<String, Object>) response.getBody();
-        assertEquals("Mã QR không đúng sự kiện!", body.get("message"));
-    }
-
-    @Test
-    void checkInByCode_alreadyCheckedIn() {
-        String code = ticketId + "-E" + eventId + "-U" + userId;
-        when(ticketRepo.findById(ticketId)).thenReturn(Optional.of(ticket));
-        when(eventRepo.findById(eventId)).thenReturn(Optional.of(event));
-        when(accountRepo.findById(userId)).thenReturn(Optional.of(user));
-        when(checkRepo.existsByTicket_TicketId(ticketId)).thenReturn(true);
-
-        ResponseEntity<?> response = controller.checkInByCode(code);
-
-        assertEquals(400, response.getStatusCode().value());
-        Map<String, Object> body = (Map<String, Object>) response.getBody();
-        assertEquals("Vé này đã check-in!", body.get("message"));
-    }
-
-    @Test
-    void checkInByCode_genericException() {
-        String code = ticketId + "-E" + eventId + "-U" + userId;
-        when(ticketRepo.findById(ticketId)).thenThrow(new RuntimeException("DB error"));
-
-        ResponseEntity<?> response = controller.checkInByCode(code);
-
-        assertEquals(400, response.getStatusCode().value());
-        Map<String, Object> body = (Map<String, Object>) response.getBody();
-        assertEquals("DB error", body.get("message"));
-    }
-
-    @Test
-    void getCheckinHistory_successWithEventId() {
-        CheckInHistory history = new CheckInHistory(ticket, userId, eventId);
-        history.setId(1L);
-
-        when(checkRepo.findByEventIdAndOrganizerId(eventId, organizerId)).thenReturn(List.of(history));
-        when(eventRepo.findById(eventId)).thenReturn(Optional.of(event));
-        when(accountRepo.findById(userId)).thenReturn(Optional.of(user));
-
-        ResponseEntity<?> response = controller.getCheckinHistory(organizerId, eventId);
+        ResponseEntity<?> response = controller.checkInByCode("#1-E10-U100");
 
         assertEquals(200, response.getStatusCode().value());
-        List<CheckInHistoryResponse> body = (List<CheckInHistoryResponse>) response.getBody();
-        assertEquals(1, body.size());
-        assertEquals(eventId, body.get(0).getEventId());
-        assertEquals(userId, body.get(0).getUserId());
+        assertEquals(sampleResponse, response.getBody());
     }
 
     @Test
-    void getCheckinHistory_successWithoutEventId() {
-        CheckInHistory history = new CheckInHistory(ticket, userId, eventId);
-        history.setId(1L);
+    void checkInByCodePost_whenValidBody_shouldDelegateToService() {
+        when(checkInService.checkInByCode("#1-E10-U100", null)).thenReturn(sampleResponse);
 
-        when(checkRepo.findByOrganizerId(organizerId)).thenReturn(List.of(history));
-        when(eventRepo.findById(eventId)).thenReturn(Optional.of(event));
-        when(accountRepo.findById(userId)).thenReturn(Optional.of(user));
-
-        ResponseEntity<?> response = controller.getCheckinHistory(organizerId, null);
+        ResponseEntity<?> response = controller.checkInByCodePost(Map.of("code", "#1-E10-U100"));
 
         assertEquals(200, response.getStatusCode().value());
-        List<CheckInHistoryResponse> body = (List<CheckInHistoryResponse>) response.getBody();
-        assertEquals(1, body.size());
-        verify(checkRepo).findByOrganizerId(organizerId);
-        verify(checkRepo, never()).findByEventIdAndOrganizerId(any(), any());
+        assertEquals(sampleResponse, response.getBody());
     }
 
     @Test
-    void getCheckinHistory_eventOrUserNullFilteredOut() {
-        CheckInHistory history1 = new CheckInHistory(ticket, userId, eventId);
-        history1.setId(1L);
-        CheckInHistory history2 = new CheckInHistory(ticket, 999L, 888L);
-        history2.setId(2L);
+    void checkInByCode_whenUnauthorizedOrganizer_shouldPropagateForbiddenOperationException() {
+        when(checkInService.checkInByCode("#1-E10-U100", null))
+                .thenThrow(new ForbiddenOperationException("Bạn không có quyền check-in cho sự kiện của Ban tổ chức khác!"));
 
-        when(checkRepo.findByOrganizerId(organizerId)).thenReturn(List.of(history1, history2));
-        when(eventRepo.findById(eventId)).thenReturn(Optional.of(event));
-        when(accountRepo.findById(userId)).thenReturn(Optional.of(user));
-        when(eventRepo.findById(888L)).thenReturn(Optional.empty());
-        when(accountRepo.findById(999L)).thenReturn(Optional.empty());
+        assertThrows(ForbiddenOperationException.class, () -> controller.checkInByCode("#1-E10-U100"));
+    }
 
-        ResponseEntity<?> response = controller.getCheckinHistory(organizerId, null);
+    @Test
+    void getCheckinHistory_withOrganizerIdAndEventId_shouldReturnHistoryList() {
+        when(checkInService.getCheckinHistory(50L, 10L)).thenReturn(List.of(sampleHistory));
+
+        ResponseEntity<?> response = controller.getCheckinHistory(50L, 10L);
 
         assertEquals(200, response.getStatusCode().value());
-        List<CheckInHistoryResponse> body = (List<CheckInHistoryResponse>) response.getBody();
-        assertEquals(1, body.size());
-        assertEquals(eventId, body.get(0).getEventId());
+        assertEquals(List.of(sampleHistory), response.getBody());
+        verify(checkInService).getCheckinHistory(50L, 10L);
     }
 
     @Test
-    void getCheckinHistory_exception() {
-        when(checkRepo.findByOrganizerId(organizerId)).thenThrow(new RuntimeException("DB error"));
+    void getCheckinHistory_withoutEventId_shouldReturnAllOrganizerHistory() {
+        when(checkInService.getCheckinHistory(50L, null)).thenReturn(List.of(sampleHistory));
 
-        ResponseEntity<?> response = controller.getCheckinHistory(organizerId, null);
+        ResponseEntity<?> response = controller.getCheckinHistory(50L, null);
 
-        assertEquals(400, response.getStatusCode().value());
-        Map<String, Object> body = (Map<String, Object>) response.getBody();
-        assertEquals("Lỗi khi lấy lịch sử check-in: DB error", body.get("message"));
-        assertFalse((Boolean) body.get("success"));
+        assertEquals(200, response.getStatusCode().value());
+        assertEquals(List.of(sampleHistory), response.getBody());
     }
 }

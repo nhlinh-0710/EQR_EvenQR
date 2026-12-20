@@ -1,11 +1,13 @@
 package com.eventqr.service;
 
+import com.eventqr.dto.CheckInHistoryResponse;
 import com.eventqr.dto.CheckinResponse;
 import com.eventqr.dto.EventRegisterRequest;
 import com.eventqr.dto.ProfileUpdateRequest;
 import com.eventqr.exception.BusinessValidationException;
 import com.eventqr.exception.ForbiddenOperationException;
 import com.eventqr.model.Account;
+import com.eventqr.model.CheckInHistory;
 import com.eventqr.model.Event;
 import com.eventqr.model.EventTicket;
 import com.eventqr.repository.AccountRepository;
@@ -20,8 +22,12 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.Base64;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -76,7 +82,7 @@ class RefactoredBusinessLogicTest {
     }
 
     @Test
-    void eventRegistration_whenCapacityFull_shouldThrowException() {
+    void eventRegistration_whenCapacityFull_shouldThrowBusinessValidationException() {
         EventRegistrationService regService = new EventRegistrationService(
                 ticketRepository, eventRepository, notificationService, checkinRepository, QR_SECRET
         );
@@ -91,7 +97,6 @@ class RefactoredBusinessLogicTest {
         fullEvent.setEndTime(LocalDateTime.now().plusDays(1).plusHours(2));
 
         when(ticketRepository.findByEventIdAndUserId(10L, 5L)).thenReturn(Optional.empty());
-        when(ticketRepository.existsByEventIdAndUserId(10L, 5L)).thenReturn(false);
         when(eventRepository.findById(10L)).thenReturn(Optional.of(fullEvent));
         when(ticketRepository.countByEventIdAndCancelledFalse(10L)).thenReturn(50L);
 
@@ -101,12 +106,12 @@ class RefactoredBusinessLogicTest {
         req.setName("User");
         req.setEmail("u@test.com");
 
-        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> regService.register(req));
+        BusinessValidationException ex = assertThrows(BusinessValidationException.class, () -> regService.register(req));
         assertTrue(ex.getMessage().contains("tối đa"));
     }
 
     @Test
-    void checkIn_whenTicketCancelled_shouldReject() {
+    void checkIn_whenTicketCancelled_shouldThrowBusinessValidationException() {
         CheckInService checkInService = new CheckInService(
                 ticketRepository, eventRepository, accountRepository, checkinRepository, new ObjectMapper(), QR_SECRET
         );
@@ -130,11 +135,41 @@ class RefactoredBusinessLogicTest {
         when(accountRepository.findById(100L)).thenReturn(Optional.of(user));
 
         String signedQr = QrSignatureUtil.generateSignedQrBase64(1L, 10L, 100L, QR_SECRET);
-        IllegalStateException ex = assertThrows(
-                IllegalStateException.class,
+        BusinessValidationException ex = assertThrows(
+                BusinessValidationException.class,
                 () -> checkInService.checkInByPayload(signedQr, 50L)
         );
         assertTrue(ex.getMessage().contains("hủy"));
+    }
+
+    @Test
+    void checkIn_whenTamperedSignature_shouldThrowBusinessValidationException() {
+        CheckInService checkInService = new CheckInService(
+                ticketRepository, eventRepository, accountRepository, checkinRepository, new ObjectMapper(), QR_SECRET
+        );
+
+        String forgedJson = "{\"ticket_id\":1,\"event_id\":10,\"user_id\":100,\"sig\":\"forged-signature\"}";
+        String forgedBase64 = Base64.getEncoder().encodeToString(forgedJson.getBytes(StandardCharsets.UTF_8));
+
+        BusinessValidationException ex = assertThrows(
+                BusinessValidationException.class,
+                () -> checkInService.checkInByPayload(forgedBase64, 50L)
+        );
+        assertTrue(ex.getMessage().contains("Chữ ký"));
+        verifyNoInteractions(ticketRepository, checkinRepository);
+    }
+
+    @Test
+    void checkInByCode_whenSignedCodeInvalid_shouldThrowBusinessValidationException() {
+        CheckInService checkInService = new CheckInService(
+                ticketRepository, eventRepository, accountRepository, checkinRepository, new ObjectMapper(), QR_SECRET
+        );
+
+        assertThrows(
+                BusinessValidationException.class,
+                () -> checkInService.checkInByCode("#1-E10-U100-BADSIG", 50L)
+        );
+        verifyNoInteractions(ticketRepository, checkinRepository);
     }
 
     @Test
@@ -168,7 +203,7 @@ class RefactoredBusinessLogicTest {
     }
 
     @Test
-    void checkIn_whenValidSignedQrAndMatchingOrganizer_shouldSucceed() throws Exception {
+    void checkIn_whenValidSignedQrAndMatchingOrganizer_shouldSucceed() {
         CheckInService checkInService = new CheckInService(
                 ticketRepository, eventRepository, accountRepository, checkinRepository, new ObjectMapper(), QR_SECRET
         );
@@ -198,5 +233,34 @@ class RefactoredBusinessLogicTest {
         assertNotNull(resp);
         assertEquals("Tech Summit", resp.getEvent().getTitle());
         verify(checkinRepository).save(any());
+    }
+
+    @Test
+    void getCheckinHistory_shouldBatchLoadEventsAndAccounts() {
+        CheckInService checkInService = new CheckInService(
+                ticketRepository, eventRepository, accountRepository, checkinRepository, new ObjectMapper(), QR_SECRET
+        );
+
+        EventTicket ticket = new EventTicket();
+        ticket.setTicketId(1L);
+        ticket.setEventId(10L);
+        ticket.setUserId(100L);
+
+        Event event = new Event();
+        event.setEventId(10L);
+        event.setOrganizerId(50L);
+        event.setTitle("Tech Summit");
+
+        Account user = new Account();
+        user.setId(100L);
+        user.setName("Linh");
+
+        CheckInHistory history = new CheckInHistory(ticket, 100L, 10L);
+        when(checkinRepository.findByOrganizerId(50L)).thenReturn(List.of(history));
+        when(eventRepository.findAllById(Set.of(10L))).thenReturn(List.of(event));
+        when(accountRepository.findAllById(Set.of(100L))).thenReturn(List.of(user));
+
+        List<CheckInHistoryResponse> list = checkInService.getCheckinHistory(50L, null);
+        assertEquals(1, list.size());
     }
 }

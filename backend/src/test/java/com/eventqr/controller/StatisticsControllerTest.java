@@ -1,14 +1,13 @@
 package com.eventqr.controller;
 
 import com.eventqr.dto.EventStatisticsDTO;
+import com.eventqr.exception.BusinessValidationException;
 import com.eventqr.service.StatisticsService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -29,29 +28,15 @@ class StatisticsControllerTest {
 
         var response = controller.getOrganizerStatistics(1L);
 
-        assertTrue(response.getStatusCode().is2xxSuccessful());
+        assertEquals(200, response.getStatusCode().value());
         assertEquals(stats, response.getBody());
     }
 
     @Test
-    void getOrganizerStatistics_whenIllegalArgument_shouldReturnBadRequest() {
-        when(statisticsService.getOrganizerStatistics(1L)).thenThrow(new IllegalArgumentException("invalid"));
+    void getOrganizerStatistics_whenValidationFails_shouldPropagateBusinessValidationException() {
+        when(statisticsService.getOrganizerStatistics(1L))
+                .thenThrow(new BusinessValidationException("Thiếu thông tin organizerId"));
 
-        var response = controller.getOrganizerStatistics(1L);
-
-        assertTrue(response.getStatusCode().is4xxClientError());
-        Map<String, Object> body = (Map<String, Object>) response.getBody();
-        assertFalse((Boolean) body.get("success"));
-    }
-
-    @Test
-    void getOrganizerStatistics_whenException_shouldReturn500() {
-        when(statisticsService.getOrganizerStatistics(1L)).thenThrow(new RuntimeException("error"));
-
-        var response = controller.getOrganizerStatistics(1L);
-
-        assertTrue(response.getStatusCode().is5xxServerError());
-        Map<String, Object> body = (Map<String, Object>) response.getBody();
-        assertFalse((Boolean) body.get("success"));
+        assertThrows(BusinessValidationException.class, () -> controller.getOrganizerStatistics(1L));
     }
 }

@@ -1,6 +1,9 @@
 package com.eventqr.service;
 
 import com.eventqr.dto.EventRequest;
+import com.eventqr.exception.BusinessValidationException;
+import com.eventqr.exception.ForbiddenOperationException;
+import com.eventqr.exception.ResourceNotFoundException;
 import com.eventqr.model.Event;
 import com.eventqr.repository.EventRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -131,12 +134,28 @@ class EventServiceImplTest {
     }
 
     @Test
-    void createEvent_withNullOrganizerId_shouldThrowException() {
+    void createEvent_withNullOrganizerId_shouldThrowBusinessValidationException() {
         upcomingRequest.setOrganizerId(null);
 
-        Exception ex = assertThrows(IllegalArgumentException.class,
+        BusinessValidationException ex = assertThrows(BusinessValidationException.class,
                 () -> eventService.createEvent(upcomingRequest));
         assertTrue(ex.getMessage().contains("organizerId"));
+    }
+
+    @Test
+    void createEvent_withNonPositiveMaxParticipants_shouldThrowBusinessValidationException() {
+        upcomingRequest.setMaxParticipants(0);
+
+        assertThrows(BusinessValidationException.class,
+                () -> eventService.createEvent(upcomingRequest));
+    }
+
+    @Test
+    void createEvent_withEndTimeBeforeStartTime_shouldThrowBusinessValidationException() {
+        upcomingRequest.setEndTime(upcomingRequest.getEventDate().minusHours(1));
+
+        assertThrows(BusinessValidationException.class,
+                () -> eventService.createEvent(upcomingRequest));
     }
 
     @Test
@@ -161,10 +180,10 @@ class EventServiceImplTest {
     }
 
     @Test
-    void getEventById_whenNotExists_shouldThrowException() {
+    void getEventById_whenNotExists_shouldThrowResourceNotFoundException() {
         when(eventRepository.findById(999L)).thenReturn(Optional.empty());
 
-        assertThrows(RuntimeException.class, () -> eventService.getEventById(999L));
+        assertThrows(ResourceNotFoundException.class, () -> eventService.getEventById(999L));
     }
 
     @Test
@@ -201,13 +220,13 @@ class EventServiceImplTest {
     }
 
     @Test
-    void updateEvent_whenNotOwner_shouldThrowException() {
+    void updateEvent_whenNotOwner_shouldThrowForbiddenOperationException() {
         EventRequest req = new EventRequest();
         req.setTitle("Updated");
 
         when(eventRepository.findById(eventId)).thenReturn(Optional.of(existingEvent));
 
-        assertThrows(IllegalStateException.class,
+        assertThrows(ForbiddenOperationException.class,
                 () -> eventService.updateEvent(eventId, req, 999L));
     }
 
@@ -251,10 +270,10 @@ class EventServiceImplTest {
     }
 
     @Test
-    void deleteEvent_whenNotOwner_shouldThrowException() {
+    void deleteEvent_whenNotOwner_shouldThrowForbiddenOperationException() {
         when(eventRepository.findById(eventId)).thenReturn(Optional.of(existingEvent));
 
-        assertThrows(IllegalStateException.class,
+        assertThrows(ForbiddenOperationException.class,
                 () -> eventService.deleteEvent(eventId, 999L));
     }
 

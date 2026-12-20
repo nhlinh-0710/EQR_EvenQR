@@ -1,6 +1,7 @@
 package com.eventqr.service;
 
 import com.eventqr.dto.EventStatisticsDTO;
+import com.eventqr.exception.BusinessValidationException;
 import com.eventqr.model.Event;
 import com.eventqr.model.EventTicket;
 import com.eventqr.repository.EventRepository;
@@ -30,6 +31,13 @@ class StatisticsServiceTest {
     private StatisticsService statisticsService;
 
     @Test
+    void getOrganizerStatistics_whenOrganizerIdNull_shouldThrowBusinessValidationException() {
+        assertThrows(BusinessValidationException.class,
+                () -> statisticsService.getOrganizerStatistics(null));
+        verifyNoInteractions(eventRepository, eventTicketRepository);
+    }
+
+    @Test
     void getOrganizerStatistics_whenNoEvents_shouldReturnZeroCounts() {
         Long organizerId = 1L;
         when(eventRepository.findByOrganizerIdOrderByCreatedAtDesc(organizerId)).thenReturn(List.of());
@@ -44,7 +52,7 @@ class StatisticsServiceTest {
     }
 
     @Test
-    void getOrganizerStatistics_whenEventsWithTickets_shouldReturnCorrectCounts() {
+    void getOrganizerStatistics_whenEventsWithTickets_shouldReturnCorrectCountsUsingBatchQuery() {
         Long organizerId = 1L;
         Event event1 = new Event();
         event1.setEventId(10L);
@@ -61,7 +69,7 @@ class StatisticsServiceTest {
         event2.setOrganizerId(organizerId);
 
         when(eventRepository.findByOrganizerIdOrderByCreatedAtDesc(organizerId))
-            .thenReturn(List.of(event1, event2));
+                .thenReturn(List.of(event1, event2));
 
         EventTicket ticket1 = new EventTicket();
         ticket1.setEventId(10L);
@@ -83,8 +91,8 @@ class StatisticsServiceTest {
         ticket3.setCancelled(false);
         ticket3.setRegisteredAt(LocalDateTime.now());
 
-        when(eventTicketRepository.findByEventId(10L)).thenReturn(List.of(ticket1, ticket2, cancelledTicket));
-        when(eventTicketRepository.findByEventId(20L)).thenReturn(List.of(ticket3));
+        when(eventTicketRepository.findByEventIdIn(List.of(10L, 20L)))
+                .thenReturn(List.of(ticket1, ticket2, cancelledTicket, ticket3));
 
         EventStatisticsDTO result = statisticsService.getOrganizerStatistics(organizerId);
 
@@ -103,9 +111,8 @@ class StatisticsServiceTest {
         event.setOrganizerId(organizerId);
 
         when(eventRepository.findByOrganizerIdOrderByCreatedAtDesc(organizerId))
-            .thenReturn(List.of(event));
-
-        when(eventTicketRepository.findByEventId(10L)).thenReturn(List.of());
+                .thenReturn(List.of(event));
+        when(eventTicketRepository.findByEventIdIn(List.of(10L))).thenReturn(List.of());
 
         EventStatisticsDTO result = statisticsService.getOrganizerStatistics(organizerId);
 
@@ -126,7 +133,7 @@ class StatisticsServiceTest {
         event.setOrganizerId(organizerId);
 
         when(eventRepository.findByOrganizerIdOrderByCreatedAtDesc(organizerId))
-            .thenReturn(List.of(event));
+                .thenReturn(List.of(event));
 
         LocalDateTime now = LocalDateTime.now();
 
@@ -145,8 +152,8 @@ class StatisticsServiceTest {
         outsideRangeTicket.setCancelled(false);
         outsideRangeTicket.setRegisteredAt(now.minusMonths(12));
 
-        when(eventTicketRepository.findByEventId(10L))
-            .thenReturn(List.of(validTicket, cancelledTicket, outsideRangeTicket));
+        when(eventTicketRepository.findByEventIdIn(List.of(10L)))
+                .thenReturn(List.of(validTicket, cancelledTicket, outsideRangeTicket));
 
         EventStatisticsDTO result = statisticsService.getOrganizerStatistics(organizerId);
 
@@ -154,8 +161,8 @@ class StatisticsServiceTest {
         assertEquals(6, result.getTimeSeriesStats().size());
 
         int totalRegisteredInSeries = result.getTimeSeriesStats().stream()
-            .mapToInt(EventStatisticsDTO.TimeSeriesStat::getRegistrationCount)
-            .sum();
+                .mapToInt(EventStatisticsDTO.TimeSeriesStat::getRegistrationCount)
+                .sum();
 
         assertEquals(1, totalRegisteredInSeries);
     }
@@ -171,7 +178,7 @@ class StatisticsServiceTest {
         event.setOrganizerId(organizerId);
 
         when(eventRepository.findByOrganizerIdOrderByCreatedAtDesc(organizerId))
-            .thenReturn(List.of(event));
+                .thenReturn(List.of(event));
 
         EventTicket t1 = new EventTicket();
         t1.setEventId(10L);
@@ -185,7 +192,7 @@ class StatisticsServiceTest {
         t3.setEventId(10L);
         t3.setCancelled(true);
 
-        when(eventTicketRepository.findByEventId(10L)).thenReturn(List.of(t1, t2, t3));
+        when(eventTicketRepository.findByEventIdIn(List.of(10L))).thenReturn(List.of(t1, t2, t3));
 
         EventStatisticsDTO result = statisticsService.getOrganizerStatistics(organizerId);
 

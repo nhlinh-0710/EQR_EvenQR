@@ -93,7 +93,7 @@ class ChatbotControllerTest {
         var response = controller.health();
 
         assertTrue(response.getStatusCode().is2xxSuccessful());
-        Map<String, Object> body = (Map<String, Object>) response.getBody();
+        Map<String, String> body = response.getBody();
         assertEquals("ok", body.get("status"));
         assertEquals("chatbot", body.get("service"));
     }

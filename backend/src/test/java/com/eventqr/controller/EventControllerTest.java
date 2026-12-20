@@ -1,6 +1,9 @@
 package com.eventqr.controller;
 
 import com.eventqr.dto.EventRequest;
+import com.eventqr.exception.BusinessValidationException;
+import com.eventqr.exception.ForbiddenOperationException;
+import com.eventqr.exception.ResourceNotFoundException;
 import com.eventqr.model.Event;
 import com.eventqr.service.EventService;
 import com.eventqr.service.EventServiceImpl;
@@ -54,30 +57,24 @@ class EventControllerTest {
     }
 
     @Test
-    void createEvent_whenMissingFields_shouldReturnBadRequest() {
+    void createEvent_whenMissingFields_shouldThrowBusinessValidationException() {
         EventRequest request = new EventRequest();
         request.setTitle(null);
         request.setEventDate(null);
         request.setLocation(null);
 
-        ResponseEntity<?> response = eventController.createEvent(request, 1L, null);
-
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals("Vui lòng cung cấp đầy đủ thông tin bắt buộc.", response.getBody());
+        assertThrows(BusinessValidationException.class,
+                () -> eventController.createEvent(request, 1L, null));
         verifyNoInteractions(eventService);
     }
 
     @Test
-    void createEvent_whenMissingOrganizerId_shouldReturnBadRequest() {
+    void createEvent_whenMissingOrganizerId_shouldThrowBusinessValidationException() {
         EventRequest request = createValidEventRequest();
         request.setOrganizerId(null);
 
-        ResponseEntity<?> response = eventController.createEvent(request, null, null);
-
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        Map<String, Object> body = (Map<String, Object>) response.getBody();
-        assertNotNull(body);
-        assertFalse((Boolean) body.get("success"));
+        assertThrows(BusinessValidationException.class,
+                () -> eventController.createEvent(request, null, null));
         verifyNoInteractions(eventService);
     }
 
@@ -94,7 +91,7 @@ class EventControllerTest {
             imageUrlConverterStatic.when(() -> ImageUrlConverter.convertToAccessibleUrl(anyString()))
                     .thenReturn(null);
 
-            ResponseEntity<?> response = eventController.createEvent(request, 1L, null);
+            ResponseEntity<Event> response = eventController.createEvent(request, 1L, null);
 
             assertEquals(HttpStatus.CREATED, response.getStatusCode());
             assertEquals(event, response.getBody());
@@ -103,24 +100,9 @@ class EventControllerTest {
     }
 
     @Test
-    void createEvent_whenException_shouldReturnInternalServerError() throws Exception {
-        EventRequest request = createValidEventRequest();
-        when(eventService.createEvent(any(EventRequest.class))).thenThrow(new RuntimeException("DB error"));
-
-        ResponseEntity<?> response = eventController.createEvent(request, 1L, null);
-
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-        Map<String, Object> body = (Map<String, Object>) response.getBody();
-        assertNotNull(body);
-        assertFalse((Boolean) body.get("success"));
-    }
-
-    @Test
-    void updateEvent_whenMissingOrganizerId_shouldReturnBadRequest() {
-        ResponseEntity<?> response = eventController.updateEvent(1L, new EventRequest(), null, null);
-
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals("Thiếu thông tin organizerId", response.getBody());
+    void updateEvent_whenMissingOrganizerId_shouldThrowBusinessValidationException() {
+        assertThrows(BusinessValidationException.class,
+                () -> eventController.updateEvent(1L, new EventRequest(), null, null));
         verifyNoInteractions(eventService);
     }
 
@@ -137,7 +119,7 @@ class EventControllerTest {
             imageUrlConverterStatic.when(() -> ImageUrlConverter.convertToAccessibleUrl(anyString()))
                     .thenReturn(null);
 
-            ResponseEntity<?> response = eventController.updateEvent(1L, request, 1L, null);
+            ResponseEntity<Event> response = eventController.updateEvent(1L, request, 1L, null);
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertEquals(event, response.getBody());
@@ -146,36 +128,40 @@ class EventControllerTest {
     }
 
     @Test
-    void updateEvent_whenIllegalStateException_shouldReturnForbidden() throws Exception {
+    void updateEvent_whenNotOwner_shouldPropagateForbiddenOperationException() throws Exception {
         when(eventService.updateEvent(anyLong(), any(EventRequest.class), anyLong()))
-                .thenThrow(new IllegalStateException("Bạn không có quyền chỉnh sửa sự kiện này"));
+                .thenThrow(new ForbiddenOperationException("Bạn không có quyền chỉnh sửa sự kiện này"));
 
-        ResponseEntity<?> response = eventController.updateEvent(1L, new EventRequest(), 1L, null);
-
-        assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
-        assertEquals("Bạn không có quyền chỉnh sửa sự kiện này", response.getBody());
+        assertThrows(ForbiddenOperationException.class,
+                () -> eventController.updateEvent(1L, new EventRequest(), 1L, null));
     }
 
     @Test
-    void updateEvent_whenRuntimeException_shouldReturnNotFound() throws Exception {
+    void updateEvent_whenNotFound_shouldPropagateResourceNotFoundException() throws Exception {
         when(eventService.updateEvent(anyLong(), any(EventRequest.class), anyLong()))
-                .thenThrow(new RuntimeException("Không tìm thấy sự kiện có ID: 1"));
+                .thenThrow(new ResourceNotFoundException("Không tìm thấy sự kiện có ID: 1"));
 
-        ResponseEntity<?> response = eventController.updateEvent(1L, new EventRequest(), 1L, null);
-
-        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
-        assertEquals("Không tìm thấy sự kiện có ID: 1", response.getBody());
+        assertThrows(ResourceNotFoundException.class,
+                () -> eventController.updateEvent(1L, new EventRequest(), 1L, null));
     }
 
     @Test
-    void updateEvent_whenException_shouldReturnInternalServerError() throws Exception {
-        when(eventService.updateEvent(anyLong(), any(EventRequest.class), anyLong()))
-                .thenThrow(new Exception("Unexpected error"));
+    void deleteEvent_whenSuccess_shouldReturnOk() throws Exception {
+        doNothing().when(eventService).deleteEvent(1L, 1L);
 
-        ResponseEntity<?> response = eventController.updateEvent(1L, new EventRequest(), 1L, null);
+        ResponseEntity<Map<String, Object>> response = eventController.deleteEvent(1L, 1L, null);
 
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-        assertEquals("Lỗi khi cập nhật sự kiện: Unexpected error", response.getBody());
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertTrue((Boolean) response.getBody().get("success"));
+        verify(eventService).deleteEvent(1L, 1L);
+    }
+
+    @Test
+    void deleteEvent_whenMissingOrganizerId_shouldThrowBusinessValidationException() {
+        assertThrows(BusinessValidationException.class,
+                () -> eventController.deleteEvent(1L, null, null));
+        verifyNoInteractions(eventService);
     }
 
     @Test
@@ -190,7 +176,7 @@ class EventControllerTest {
             imageUrlConverterStatic.when(() -> ImageUrlConverter.convertToAccessibleUrl(anyString()))
                     .thenReturn(null);
 
-            ResponseEntity<?> response = eventController.getEventById(1L, 1L, null);
+            ResponseEntity<Event> response = eventController.getEventById(1L, 1L, null);
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertEquals(event, response.getBody());
@@ -209,7 +195,7 @@ class EventControllerTest {
             imageUrlConverterStatic.when(() -> ImageUrlConverter.convertToAccessibleUrl(anyString()))
                     .thenReturn(null);
 
-            ResponseEntity<?> response = eventController.getEventById(1L, null, null);
+            ResponseEntity<Event> response = eventController.getEventById(1L, null, null);
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertEquals(event, response.getBody());
@@ -217,7 +203,7 @@ class EventControllerTest {
     }
 
     @Test
-    void getEventById_whenForbidden_shouldReturnForbidden() {
+    void getEventById_whenOrganizerMismatch_shouldThrowForbiddenOperationException() {
         Event event = createTestEvent();
         event.setOrganizerId(2L);
         when(eventService.getEventById(1L)).thenReturn(event);
@@ -229,37 +215,16 @@ class EventControllerTest {
             imageUrlConverterStatic.when(() -> ImageUrlConverter.convertToAccessibleUrl(anyString()))
                     .thenReturn(null);
 
-            ResponseEntity<?> response = eventController.getEventById(1L, 1L, null);
-
-            assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
-            Map<String, Object> body = (Map<String, Object>) response.getBody();
-            assertNotNull(body);
-            assertFalse((Boolean) body.get("success"));
+            assertThrows(ForbiddenOperationException.class,
+                    () -> eventController.getEventById(1L, 1L, null));
         }
     }
 
     @Test
-    void getEventById_whenNotFound_shouldReturnNotFound() {
-        when(eventService.getEventById(1L)).thenThrow(new RuntimeException("Không tìm thấy sự kiện có ID: 1"));
+    void getEventById_whenNotFound_shouldPropagateResourceNotFoundException() {
+        when(eventService.getEventById(1L)).thenThrow(new ResourceNotFoundException("Không tìm thấy sự kiện có ID: 1"));
 
-        ResponseEntity<?> response = eventController.getEventById(1L, null, null);
-
-        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
-        Map<String, Object> body = (Map<String, Object>) response.getBody();
-        assertNotNull(body);
-        assertFalse((Boolean) body.get("success"));
-    }
-
-    @Test
-    void getEventById_whenException_shouldReturnNotFound() {
-        when(eventService.getEventById(1L)).thenThrow(new RuntimeException("Database error"));
-
-        ResponseEntity<?> response = eventController.getEventById(1L, null, null);
-
-        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
-        Map<String, Object> body = (Map<String, Object>) response.getBody();
-        assertNotNull(body);
-        assertFalse((Boolean) body.get("success"));
+        assertThrows(ResourceNotFoundException.class, () -> eventController.getEventById(1L, null, null));
     }
 
     @Test
@@ -282,23 +247,9 @@ class EventControllerTest {
     }
 
     @Test
-    void getAllEvents_whenException_shouldReturnInternalServerError() {
-        when(eventService.findAll()).thenThrow(new RuntimeException("DB error"));
-
-        ResponseEntity<List<Event>> response = eventController.getAllEvents();
-
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-        assertNull(response.getBody());
-    }
-
-    @Test
-    void getMyEvents_whenMissingOrganizerId_shouldReturnBadRequest() {
-        ResponseEntity<?> response = eventController.getMyEvents(null, null);
-
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        Map<String, Object> body = (Map<String, Object>) response.getBody();
-        assertNotNull(body);
-        assertFalse((Boolean) body.get("success"));
+    void getMyEvents_whenMissingOrganizerId_shouldThrowBusinessValidationException() {
+        assertThrows(BusinessValidationException.class,
+                () -> eventController.getMyEvents(null, null));
         verifyNoInteractions(eventService);
     }
 
@@ -314,22 +265,10 @@ class EventControllerTest {
             imageUrlConverterStatic.when(() -> ImageUrlConverter.convertToAccessibleUrl(anyString()))
                     .thenReturn(null);
 
-            ResponseEntity<?> response = eventController.getMyEvents(1L, null);
+            ResponseEntity<List<Event>> response = eventController.getMyEvents(1L, null);
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertEquals(events, response.getBody());
         }
-    }
-
-    @Test
-    void getMyEvents_whenException_shouldReturnInternalServerError() {
-        when(eventService.findByOrganizerId(1L)).thenThrow(new RuntimeException("DB error"));
-
-        ResponseEntity<?> response = eventController.getMyEvents(1L, null);
-
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-        Map<String, Object> body = (Map<String, Object>) response.getBody();
-        assertNotNull(body);
-        assertFalse((Boolean) body.get("success"));
     }
 }

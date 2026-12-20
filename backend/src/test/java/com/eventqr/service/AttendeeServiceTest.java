@@ -2,6 +2,9 @@ package com.eventqr.service;
 
 import com.eventqr.dto.AttendeeResponse;
 import com.eventqr.dto.AttendeeStatistics;
+import com.eventqr.exception.ForbiddenOperationException;
+import com.eventqr.exception.ResourceNotFoundException;
+import com.eventqr.model.CheckInHistory;
 import com.eventqr.model.Event;
 import com.eventqr.model.EventTicket;
 import com.eventqr.repository.CheckinRepository;
@@ -19,7 +22,6 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -91,32 +93,35 @@ class AttendeeServiceTest {
     }
 
     @Test
-    void getAttendeesByEventId_whenEventNotFound_shouldThrowException() {
+    void getAttendeesByEventId_whenEventNotFound_shouldThrowResourceNotFoundException() {
         when(eventRepository.findById(eventId)).thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(ResourceNotFoundException.class,
                 () -> attendeeService.getAttendeesByEventId(eventId, organizerId));
     }
 
     @Test
-    void getAttendeesByEventId_whenNotOwner_shouldThrowException() {
+    void getAttendeesByEventId_whenNotOwner_shouldThrowForbiddenOperationException() {
         when(eventRepository.findById(eventId)).thenReturn(Optional.of(testEvent));
 
-        assertThrows(IllegalStateException.class,
+        assertThrows(ForbiddenOperationException.class,
                 () -> attendeeService.getAttendeesByEventId(eventId, 999L));
     }
 
     @Test
-    void getAttendeesByEventId_shouldMapStatusCorrectly() {
+    void getAttendeesByEventId_shouldMapStatusCorrectlyUsingBatchCheckins() {
+        CheckInHistory checkin1 = new CheckInHistory(ticket1, 101L, eventId);
+        checkin1.setCheckedAt(LocalDateTime.now());
+
         when(eventRepository.findById(eventId)).thenReturn(Optional.of(testEvent));
         when(ticketRepository.findByEventId(eventId)).thenReturn(List.of(ticket1, ticket2, cancelledTicket));
-        when(checkinRepository.existsByEventIdAndUserId(eventId, 101L)).thenReturn(true);
-        when(checkinRepository.existsByEventIdAndUserId(eventId, 102L)).thenReturn(false);
+        when(checkinRepository.findByEventId(eventId)).thenReturn(List.of(checkin1));
 
         List<AttendeeResponse> result = attendeeService.getAttendeesByEventId(eventId, organizerId);
 
         assertEquals(3, result.size());
         assertEquals("CHECKED_IN", result.get(0).getStatus());
+        assertNotNull(result.get(0).getCheckedInAt());
         assertEquals("REGISTERED", result.get(1).getStatus());
         assertEquals("CANCELLED", result.get(2).getStatus());
     }
@@ -139,15 +144,15 @@ class AttendeeServiceTest {
     }
 
     @Test
-    void getAttendeeStatistics_whenNotOwner_shouldThrowException() {
+    void getAttendeeStatistics_whenNotOwner_shouldThrowForbiddenOperationException() {
         when(eventRepository.findById(eventId)).thenReturn(Optional.of(testEvent));
 
-        assertThrows(IllegalStateException.class,
+        assertThrows(ForbiddenOperationException.class,
                 () -> attendeeService.getAttendeeStatistics(eventId, 999L));
     }
 
     @Test
-    void getAllEventsStatistics_shouldAggregateAcrossEvents() {
+    void getAllEventsStatistics_shouldAggregateAcrossEventsUsingBatchQueries() {
         Event event2 = new Event();
         event2.setEventId(200L);
         event2.setOrganizerId(organizerId);
@@ -161,10 +166,9 @@ class AttendeeServiceTest {
 
         when(eventRepository.findByOrganizerIdOrderByCreatedAtDesc(organizerId))
                 .thenReturn(List.of(testEvent, event2));
-        when(ticketRepository.findByEventId(eventId)).thenReturn(List.of(ticket1, ticket2, cancelledTicket));
-        when(ticketRepository.findByEventId(200L)).thenReturn(List.of(event2Ticket));
-        when(checkinRepository.countByEventId(eventId)).thenReturn(1);
-        when(checkinRepository.countByEventId(200L)).thenReturn(0);
+        when(ticketRepository.findByEventIdIn(List.of(eventId, 200L)))
+                .thenReturn(List.of(ticket1, ticket2, cancelledTicket, event2Ticket));
+        when(checkinRepository.countByEventIdIn(List.of(eventId, 200L))).thenReturn(1L);
 
         AttendeeStatistics stats = attendeeService.getAllEventsStatistics(organizerId);
 

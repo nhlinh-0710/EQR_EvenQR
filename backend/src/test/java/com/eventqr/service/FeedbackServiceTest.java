@@ -1,6 +1,9 @@
 package com.eventqr.service;
 
 import com.eventqr.dto.*;
+import com.eventqr.exception.BusinessValidationException;
+import com.eventqr.exception.ForbiddenOperationException;
+import com.eventqr.exception.ResourceNotFoundException;
 import com.eventqr.model.Account;
 import com.eventqr.model.Event;
 import com.eventqr.model.EventTicket;
@@ -9,8 +12,6 @@ import com.eventqr.repository.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -39,17 +40,15 @@ class FeedbackServiceTest {
     private CheckinRepository checkinRepository;
     @Mock
     private NotificationService notificationService;
+    @Mock
+    private PdfExportService pdfExportService;
 
     @InjectMocks
     private FeedbackService feedbackService;
 
-    @Captor
-    private ArgumentCaptor<Feedback> feedbackCaptor;
-
     private Event completedEvent;
     private Event ongoingEvent;
     private Account testUser;
-    private Account testOrganizer;
     private FeedbackRequest validRequest;
     private EventTicket testTicket;
     private final Long userId = 1L;
@@ -79,9 +78,6 @@ class FeedbackServiceTest {
         testUser = new Account("Test User", "user@example.com", "pass", "0123456789", "user");
         testUser.setId(userId);
 
-        testOrganizer = new Account("Organizer", "org@example.com", "pass", "0987654321", "organizer");
-        testOrganizer.setId(organizerId);
-
         validRequest = new FeedbackRequest(eventId, userId, 5, "Great event!");
 
         testTicket = new EventTicket();
@@ -92,60 +88,55 @@ class FeedbackServiceTest {
     }
 
     @Test
-    void submitFeedback_whenNullEventId_shouldThrowException() {
+    void submitFeedback_whenNullEventId_shouldThrowBusinessValidationException() {
         FeedbackRequest req = new FeedbackRequest(null, userId, 5, "Bad");
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(BusinessValidationException.class,
                 () -> feedbackService.submitFeedback(req));
     }
 
     @Test
-    void submitFeedback_whenNullUserId_shouldThrowException() {
+    void submitFeedback_whenNullUserId_shouldThrowBusinessValidationException() {
         FeedbackRequest req = new FeedbackRequest(eventId, null, 5, "Bad");
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(BusinessValidationException.class,
                 () -> feedbackService.submitFeedback(req));
     }
 
     @Test
-    void submitFeedback_whenRatingOutOfRange_shouldThrowException() {
+    void submitFeedback_whenRatingOutOfRange_shouldThrowBusinessValidationException() {
         FeedbackRequest low = new FeedbackRequest(eventId, userId, 0, "Bad");
         FeedbackRequest high = new FeedbackRequest(eventId, userId, 6, "Bad");
 
-        assertThrows(IllegalArgumentException.class,
-                () -> feedbackService.submitFeedback(low));
-        assertThrows(IllegalArgumentException.class,
-                () -> feedbackService.submitFeedback(high));
+        assertThrows(BusinessValidationException.class, () -> feedbackService.submitFeedback(low));
+        assertThrows(BusinessValidationException.class, () -> feedbackService.submitFeedback(high));
     }
 
     @Test
-    void submitFeedback_whenEventNotEnded_shouldThrowException() {
+    void submitFeedback_whenEventNotEnded_shouldThrowForbiddenOperationException() {
         when(eventRepository.findById(200L)).thenReturn(Optional.of(ongoingEvent));
 
         FeedbackRequest req = new FeedbackRequest(200L, userId, 4, "Good");
 
-        assertThrows(IllegalStateException.class,
-                () -> feedbackService.submitFeedback(req));
+        assertThrows(ForbiddenOperationException.class, () -> feedbackService.submitFeedback(req));
     }
 
     @Test
-    void submitFeedback_whenOrganizerFeedbackOnOwnEvent_shouldThrowException() {
+    void submitFeedback_whenOrganizerFeedbackOnOwnEvent_shouldThrowForbiddenOperationException() {
         when(eventRepository.findById(eventId)).thenReturn(Optional.of(completedEvent));
 
         FeedbackRequest req = new FeedbackRequest(eventId, organizerId, 5, "Great");
 
-        assertThrows(IllegalStateException.class,
-                () -> feedbackService.submitFeedback(req));
+        assertThrows(ForbiddenOperationException.class, () -> feedbackService.submitFeedback(req));
     }
 
     @Test
-    void submitFeedback_whenUserNotParticipated_shouldThrowException() {
+    void submitFeedback_whenUserNotParticipated_shouldThrowForbiddenOperationException() {
         when(eventRepository.findById(eventId)).thenReturn(Optional.of(completedEvent));
         when(eventTicketRepository.existsByEventIdAndUserId(eventId, userId)).thenReturn(false);
         when(checkinRepository.existsByEventIdAndUserId(eventId, userId)).thenReturn(false);
 
-        assertThrows(IllegalStateException.class,
-                () -> feedbackService.submitFeedback(validRequest));
+        assertThrows(ForbiddenOperationException.class, () -> feedbackService.submitFeedback(validRequest));
     }
 
     @Test
@@ -195,7 +186,7 @@ class FeedbackServiceTest {
     }
 
     @Test
-    void submitFeedback_whenUpdatingAfter24h_shouldThrowException() {
+    void submitFeedback_whenUpdatingAfter24h_shouldThrowForbiddenOperationException() {
         Feedback existingFeedback = new Feedback(eventId, userId, 3, "OK");
         existingFeedback.setCreatedAt(LocalDateTime.now().minusDays(2));
 
@@ -204,20 +195,19 @@ class FeedbackServiceTest {
         when(feedbackRepository.findByEventIdAndUserId(eventId, userId))
                 .thenReturn(Optional.of(existingFeedback));
 
-        assertThrows(IllegalStateException.class,
-                () -> feedbackService.submitFeedback(validRequest));
+        assertThrows(ForbiddenOperationException.class, () -> feedbackService.submitFeedback(validRequest));
     }
 
     @Test
-    void replyFeedback_whenFeedbackNotFound_shouldThrowException() {
+    void replyFeedback_whenFeedbackNotFound_shouldThrowResourceNotFoundException() {
         when(feedbackRepository.findById(1L)).thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(ResourceNotFoundException.class,
                 () -> feedbackService.replyFeedback(1L, organizerId, "Thanks!"));
     }
 
     @Test
-    void replyFeedback_whenNotOwner_shouldThrowException() {
+    void replyFeedback_whenNotOwner_shouldThrowForbiddenOperationException() {
         Feedback feedback = new Feedback(eventId, userId, 5, "Good");
         feedback.setFeedbackId(1L);
 
@@ -228,19 +218,19 @@ class FeedbackServiceTest {
         when(feedbackRepository.findById(1L)).thenReturn(Optional.of(feedback));
         when(eventRepository.findById(eventId)).thenReturn(Optional.of(otherEvent));
 
-        assertThrows(IllegalStateException.class,
+        assertThrows(ForbiddenOperationException.class,
                 () -> feedbackService.replyFeedback(1L, organizerId, "Thanks!"));
     }
 
     @Test
-    void replyFeedback_whenReplyEmpty_shouldThrowException() {
+    void replyFeedback_whenReplyEmpty_shouldThrowBusinessValidationException() {
         Feedback feedback = new Feedback(eventId, userId, 5, "Good");
         feedback.setFeedbackId(1L);
 
         when(feedbackRepository.findById(1L)).thenReturn(Optional.of(feedback));
         when(eventRepository.findById(eventId)).thenReturn(Optional.of(completedEvent));
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(BusinessValidationException.class,
                 () -> feedbackService.replyFeedback(1L, organizerId, "   "));
     }
 
@@ -270,6 +260,48 @@ class FeedbackServiceTest {
     }
 
     @Test
+    void exportFeedbacksPdf_whenOwner_shouldGeneratePdf() {
+        Feedback fb = new Feedback(eventId, userId, 5, "Great");
+        byte[] expected = "%PDF-1.4".getBytes();
+        when(eventRepository.findById(eventId)).thenReturn(Optional.of(completedEvent));
+        when(feedbackRepository.findByEventIdOrderByCreatedAtDesc(eventId)).thenReturn(List.of(fb));
+        when(pdfExportService.generateEventFeedbackPdf(eventId, List.of(fb))).thenReturn(expected);
+
+        byte[] result = feedbackService.exportFeedbacksPdf(eventId, organizerId, false);
+
+        assertArrayEquals(expected, result);
+    }
+
+    @Test
+    void exportFeedbacksPdf_whenAdmin_shouldAllowAnyEvent() {
+        byte[] expected = "%PDF-admin".getBytes();
+        when(eventRepository.findById(eventId)).thenReturn(Optional.of(completedEvent));
+        when(feedbackRepository.findByEventIdOrderByCreatedAtDesc(eventId)).thenReturn(List.of());
+        when(pdfExportService.generateEventFeedbackPdf(eventId, List.of())).thenReturn(expected);
+
+        byte[] result = feedbackService.exportFeedbacksPdf(eventId, 999L, true);
+
+        assertArrayEquals(expected, result);
+    }
+
+    @Test
+    void exportFeedbacksPdf_whenNotOwnerAndNotAdmin_shouldThrowForbiddenOperationException() {
+        when(eventRepository.findById(eventId)).thenReturn(Optional.of(completedEvent));
+
+        assertThrows(ForbiddenOperationException.class,
+                () -> feedbackService.exportFeedbacksPdf(eventId, 999L, false));
+        verifyNoInteractions(pdfExportService);
+    }
+
+    @Test
+    void exportFeedbacksPdf_whenEventNotFound_shouldThrowResourceNotFoundException() {
+        when(eventRepository.findById(eventId)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class,
+                () -> feedbackService.exportFeedbacksPdf(eventId, organizerId, false));
+    }
+
+    @Test
     void getCompletedEventsForUser_shouldReturnOnlyEndedEvents() {
         EventTicket ticket2 = new EventTicket();
         ticket2.setTicketId(2L);
@@ -278,7 +310,7 @@ class FeedbackServiceTest {
         ticket2.setCancelled(false);
 
         when(eventTicketRepository.findByUserId(userId)).thenReturn(List.of(testTicket, ticket2));
-        when(eventRepository.findAllById(List.of(eventId, 200L))).thenReturn(List.of(completedEvent, ongoingEvent));
+        when(eventRepository.findAllById(anyList())).thenReturn(List.of(completedEvent, ongoingEvent));
         when(feedbackRepository.findEventIdsByUserId(userId)).thenReturn(List.of());
 
         List<CompletedEventResponse> result = feedbackService.getCompletedEventsForUser(userId);
@@ -310,14 +342,14 @@ class FeedbackServiceTest {
     }
 
     @Test
-    void getFeedbacksByEventId_shouldReturnMappedResults() {
+    void getFeedbacksByEventId_shouldReturnMappedResultsUsingBatchAccounts() {
         Feedback feedback = new Feedback(eventId, userId, 4, "Good event");
         feedback.setFeedbackId(1L);
         feedback.setCreatedAt(LocalDateTime.now());
 
         when(feedbackRepository.findByEventIdOrderByCreatedAtDesc(eventId)).thenReturn(List.of(feedback));
         when(eventRepository.findById(eventId)).thenReturn(Optional.of(completedEvent));
-        when(accountRepository.findById(userId)).thenReturn(Optional.of(testUser));
+        when(accountRepository.findAllById(Set.of(userId))).thenReturn(List.of(testUser));
 
         List<FeedbackResponse> result = feedbackService.getFeedbacksByEventId(eventId);
 
@@ -327,30 +359,31 @@ class FeedbackServiceTest {
     }
 
     @Test
-    void getFeedbacksByUserId_shouldReturnUserFeedbacks() {
+    void getFeedbacksByUserId_shouldReturnUserFeedbacksUsingBatchLookups() {
         Feedback feedback = new Feedback(eventId, userId, 5, "Perfect");
         feedback.setFeedbackId(1L);
 
         when(feedbackRepository.findByUserIdOrderByCreatedAtDesc(userId)).thenReturn(List.of(feedback));
-        when(eventRepository.findById(eventId)).thenReturn(Optional.of(completedEvent));
-        when(accountRepository.findById(userId)).thenReturn(Optional.of(testUser));
+        when(eventRepository.findAllById(Set.of(eventId))).thenReturn(List.of(completedEvent));
+        when(accountRepository.findAllById(Set.of(userId))).thenReturn(List.of(testUser));
 
         List<FeedbackResponse> result = feedbackService.getFeedbacksByUserId(userId);
 
         assertEquals(1, result.size());
         assertEquals(5, result.get(0).getRating());
+        assertEquals("Completed Event", result.get(0).getEventTitle());
     }
 
     @Test
-    void getOrganizerFeedbacks_shouldReturnFormattedResponses() {
+    void getOrganizerFeedbacks_shouldReturnFormattedResponsesUsingBatchLookups() {
         Feedback feedback = new Feedback(eventId, userId, 4, "Good");
         feedback.setFeedbackId(1L);
         feedback.setCreatedAt(LocalDateTime.of(2025, 6, 15, 10, 30));
 
         when(feedbackRepository.findByOrganizerIdOrderByCreatedAtDesc(organizerId))
                 .thenReturn(List.of(feedback));
-        when(eventRepository.findById(eventId)).thenReturn(Optional.of(completedEvent));
-        when(accountRepository.findById(userId)).thenReturn(Optional.of(testUser));
+        when(eventRepository.findAllById(Set.of(eventId))).thenReturn(List.of(completedEvent));
+        when(accountRepository.findAllById(Set.of(userId))).thenReturn(List.of(testUser));
 
         List<OrganizerFeedbackResponse> result = feedbackService.getOrganizerFeedbacks(organizerId);
 

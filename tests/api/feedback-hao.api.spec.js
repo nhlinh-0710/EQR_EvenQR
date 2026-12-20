@@ -136,8 +136,8 @@ test.describe('Feedback Backend API Tests - Hào (20 Test Cases)', () => {
       }
     });
 
-    // Có thể 200 nếu thành công, 400 nếu feedback không tồn tại
-    expect([200, 400]).toContain(response.status());
+    // Có thể 200 nếu thành công, 400/403/404 nếu feedback không tồn tại hoặc không thuộc organizer
+    expect([200, 400, 403, 404]).toContain(response.status());
   });
 
   // TC11: POST /api/feedback/{feedbackId}/reply - Thiếu organizerId
@@ -154,9 +154,11 @@ test.describe('Feedback Backend API Tests - Hào (20 Test Cases)', () => {
 
   // TC12: GET /api/feedback/admin/event/{eventId}/export-pdf - Export PDF
   test('TC12: GET /api/feedback/admin/event/{eventId}/export-pdf - Export feedback ra PDF', async ({ request }) => {
-    const response = await request.get(`${BASE_URL}/admin/event/${eventId}/export-pdf`);
+    const response = await request.get(`${BASE_URL}/admin/event/${eventId}/export-pdf`, {
+      headers: { 'X-Organizer-Id': String(organizerId) }
+    });
     
-    expect([200, 500]).toContain(response.status());
+    expect([200, 403, 404]).toContain(response.status());
     if (response.status() === 200) {
       const contentType = response.headers()['content-type'];
       expect(contentType).toContain('application/pdf');

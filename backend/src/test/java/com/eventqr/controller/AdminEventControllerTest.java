@@ -1,9 +1,8 @@
 package com.eventqr.controller;
 
-import com.eventqr.repository.CheckinRepository;
-import com.eventqr.repository.EventRepository;
-import com.eventqr.repository.EventTicketRepository;
-import com.eventqr.repository.FeedbackRepository;
+import com.eventqr.exception.ForbiddenOperationException;
+import com.eventqr.exception.ResourceNotFoundException;
+import com.eventqr.service.AdminEventService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -19,45 +18,37 @@ import static org.mockito.Mockito.*;
 class AdminEventControllerTest {
 
     @Mock
-    private EventRepository eventRepository;
-
-    @Mock
-    private FeedbackRepository feedbackRepository;
-
-    @Mock
-    private EventTicketRepository eventTicketRepository;
-
-    @Mock
-    private CheckinRepository checkinRepository;
+    private AdminEventService adminEventService;
 
     @InjectMocks
     private AdminEventController controller;
 
     @Test
-    void deleteEvent_whenEventExists_shouldDeleteAndReturnOk() {
-        when(eventRepository.existsById(1L)).thenReturn(true);
+    void deleteEvent_whenEventExists_shouldDelegateAndReturnOk() {
+        doNothing().when(adminEventService).deleteEventCascade(1L, 10L, false);
 
-        var response = controller.deleteEvent(1L);
+        var response = controller.deleteEvent(1L, 10L);
 
-        assertTrue(response.getStatusCode().is2xxSuccessful());
-        Map<String, Object> body = (Map<String, Object>) response.getBody();
+        assertEquals(200, response.getStatusCode().value());
+        Map<String, Object> body = response.getBody();
+        assertNotNull(body);
         assertTrue((Boolean) body.get("success"));
-        verify(feedbackRepository).deleteByEventId(1L);
-        verify(checkinRepository).deleteByEventId(1L);
-        verify(eventTicketRepository).deleteByEventId(1L);
-        verify(eventRepository).deleteById(1L);
+        verify(adminEventService).deleteEventCascade(1L, 10L, false);
     }
 
     @Test
-    void deleteEvent_whenEventNotFound_shouldReturn404() {
-        when(eventRepository.existsById(1L)).thenReturn(false);
+    void deleteEvent_whenEventNotFound_shouldPropagateResourceNotFoundException() {
+        doThrow(new ResourceNotFoundException("Không tìm thấy sự kiện có id = 1"))
+                .when(adminEventService).deleteEventCascade(1L, 10L, false);
 
-        var response = controller.deleteEvent(1L);
+        assertThrows(ResourceNotFoundException.class, () -> controller.deleteEvent(1L, 10L));
+    }
 
-        assertEquals(404, response.getStatusCode().value());
-        Map<String, Object> body = (Map<String, Object>) response.getBody();
-        assertFalse((Boolean) body.get("success"));
-        verifyNoInteractions(feedbackRepository, checkinRepository, eventTicketRepository);
-        verify(eventRepository, never()).deleteById(any());
+    @Test
+    void deleteEvent_whenNotOwner_shouldPropagateForbiddenOperationException() {
+        doThrow(new ForbiddenOperationException("Bạn không có quyền xóa sự kiện của Ban tổ chức khác"))
+                .when(adminEventService).deleteEventCascade(1L, 99L, false);
+
+        assertThrows(ForbiddenOperationException.class, () -> controller.deleteEvent(1L, 99L));
     }
 }
