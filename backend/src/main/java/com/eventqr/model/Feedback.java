@@ -20,7 +20,7 @@ public class Feedback {
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
-    @Column(name = "rating")
+    @Column(name = "rating", nullable = false)
     private Integer rating; // 1-5
 
     @Column(name = "comment", columnDefinition = "TEXT")

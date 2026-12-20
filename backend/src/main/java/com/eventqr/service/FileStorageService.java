@@ -45,8 +45,7 @@ public class FileStorageService {
             return null;
         }
 
-        String contentType = file.getContentType();
-        if (contentType == null || !contentType.startsWith("image/")) {
+        if (!isValidImageFile(file)) {
             throw new IllegalArgumentException("Chỉ chấp nhận file ảnh (jpg, png, gif, webp)");
         }
 
@@ -94,8 +93,15 @@ public class FileStorageService {
         }
 
         try {
-            Path candidate = resolveStoredPath(filePath);
-            if (Files.exists(candidate)) {
+            Path candidate = resolveStoredPath(filePath).toAbsolutePath().normalize();
+            Path uploadsRoot = Paths.get("uploads").toAbsolutePath().normalize();
+            boolean insideAllowedRoot = candidate.startsWith(uploadsRoot)
+                    || (this.uploadPath != null && candidate.startsWith(this.uploadPath));
+            if (!insideAllowedRoot) {
+                logger.warn("Blocked deletion outside upload directory: {}", filePath);
+                return;
+            }
+            if (Files.exists(candidate) && Files.isRegularFile(candidate)) {
                 Files.delete(candidate);
                 logger.info("Deleted file: {}", candidate);
             }

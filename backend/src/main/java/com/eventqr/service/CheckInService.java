@@ -3,6 +3,7 @@ package com.eventqr.service;
 import com.eventqr.dto.CheckInHistoryResponse;
 import com.eventqr.dto.CheckinResponse;
 import com.eventqr.dto.QrCheckinPayload;
+import com.eventqr.exception.BusinessValidationException;
 import com.eventqr.exception.ForbiddenOperationException;
 import com.eventqr.model.Account;
 import com.eventqr.model.CheckInHistory;
@@ -13,6 +14,7 @@ import com.eventqr.repository.CheckinRepository;
 import com.eventqr.repository.EventRepository;
 import com.eventqr.repository.EventTicketRepository;
 import com.eventqr.util.QrSignatureUtil;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -51,21 +53,27 @@ public class CheckInService {
     }
 
     @Transactional
-    public CheckinResponse checkInByPayload(String payloadBase64, Long scannerOrganizerId) throws Exception {
+    public CheckinResponse checkInByPayload(String payloadBase64, Long scannerOrganizerId) {
         if (payloadBase64 == null || payloadBase64.isBlank()) {
-            throw new IllegalArgumentException("Thiếu dữ liệu mã QR!");
+            throw new BusinessValidationException("Thiếu dữ liệu mã QR!");
         }
 
         String json;
         try {
             json = new String(Base64.getDecoder().decode(payloadBase64.trim()), StandardCharsets.UTF_8);
         } catch (IllegalArgumentException ex) {
-            throw new IllegalArgumentException("Mã QR không đúng định dạng Base64!", ex);
+            throw new BusinessValidationException("Mã QR không đúng định dạng Base64!");
         }
 
-        QrCheckinPayload payload = mapper.readValue(json, QrCheckinPayload.class);
+        QrCheckinPayload payload;
+        try {
+            payload = mapper.readValue(json, QrCheckinPayload.class);
+        } catch (JsonProcessingException ex) {
+            throw new BusinessValidationException("Mã QR không đúng định dạng JSON!");
+        }
+
         if (payload == null || payload.getTicketId() == null || payload.getEventId() == null || payload.getUserId() == null) {
-            throw new IllegalArgumentException("Dữ liệu mã QR không đầy đủ!");
+            throw new BusinessValidationException("Dữ liệu mã QR không đầy đủ!");
         }
 
         if (payload.getSig() != null && !payload.getSig().isBlank()) {
@@ -77,7 +85,7 @@ public class CheckInService {
                     qrHmacSecret
             );
             if (!validSig) {
-                throw new IllegalArgumentException("Chữ ký mã QR không hợp lệ (vé có dấu hiệu giả mạo)!");
+                throw new BusinessValidationException("Chữ ký mã QR không hợp lệ (vé có dấu hiệu giả mạo)!");
             }
         }
 
@@ -94,13 +102,13 @@ public class CheckInService {
     @Transactional
     public CheckinResponse checkInByCode(String code, Long scannerOrganizerId) {
         if (code == null || code.isBlank()) {
-            throw new IllegalArgumentException("Mã QR không hợp lệ!");
+            throw new BusinessValidationException("Mã QR không hợp lệ!");
         }
 
         String cleaned = code.replace("#", "").trim();
         String[] parts = cleaned.split("-");
         if (parts.length != 3 && parts.length != 4) {
-            throw new IllegalArgumentException("Mã QR không hợp lệ!");
+            throw new BusinessValidationException("Mã QR không hợp lệ!");
         }
 
         Long ticketId;
@@ -108,13 +116,13 @@ public class CheckInService {
         Long userId;
         try {
             if (!parts[1].toUpperCase().startsWith("E") || !parts[2].toUpperCase().startsWith("U")) {
-                throw new IllegalArgumentException("Mã QR không hợp lệ!");
+                throw new BusinessValidationException("Mã QR không hợp lệ!");
             }
             ticketId = Long.parseLong(parts[0]);
             eventId = Long.parseLong(parts[1].substring(1));
             userId = Long.parseLong(parts[2].substring(1));
         } catch (NumberFormatException ex) {
-            throw new IllegalArgumentException("Mã QR không hợp lệ!");
+            throw new BusinessValidationException("Mã QR không hợp lệ!");
         }
 
         if (parts.length == 4) {
@@ -122,7 +130,7 @@ public class CheckInService {
                     ticketId, eventId, userId, parts[3], qrHmacSecret
             );
             if (!validShortSig) {
-                throw new IllegalArgumentException("Chữ ký mã vé không hợp lệ!");
+                throw new BusinessValidationException("Chữ ký mã vé không hợp lệ!");
             }
         }
 
@@ -145,56 +153,35 @@ public class CheckInService {
             String duplicateMessage
     ) {
         EventTicket ticket = ticketRepo.findById(ticketId)
-                .orElseThrow(() -> new IllegalArgumentException("Vé không tồn tại!"));
+                .orElseThrow(() -> new BusinessValidationException("Vé không tồn tại!"));
         Event event = eventRepo.findById(eventId)
-                .orElseThrow(() -> new IllegalArgumentException("Sự kiện không tồn tại!"));
-
-        if ("Mã QR không đúng sự kiện!".equals(eventMismatchMessage)) {
-            Account user = accountRepo.findById(userId)
-                    .orElseThrow(() -> new IllegalArgumentException("Người dùng không tồn tại!"));
-            if (!ticket.getEventId().equals(event.getEventId())) {
-                throw new IllegalArgumentException(eventMismatchMessage);
-            }
-            return finalizeCheckIn(ticket, event, user, userId, eventId, scannerOrganizerId, duplicateMessage);
-        }
+                .orElseThrow(() -> new BusinessValidationException("Sự kiện không tồn tại!"));
 
         if (!ticket.getEventId().equals(event.getEventId())) {
-            throw new IllegalArgumentException(eventMismatchMessage);
+            throw new BusinessValidationException(eventMismatchMessage);
         }
 
         Account user = accountRepo.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("Người dùng không tồn tại!"));
+                .orElseThrow(() -> new BusinessValidationException("Người dùng không tồn tại!"));
 
-        return finalizeCheckIn(ticket, event, user, userId, eventId, scannerOrganizerId, duplicateMessage);
-    }
-
-    private CheckinResponse finalizeCheckIn(
-            EventTicket ticket,
-            Event event,
-            Account user,
-            Long userId,
-            Long eventId,
-            Long scannerOrganizerId,
-            String duplicateMessage
-    ) {
         if (scannerOrganizerId != null && !scannerOrganizerId.equals(event.getOrganizerId())) {
             throw new ForbiddenOperationException("Bạn không có quyền check-in cho sự kiện của Ban tổ chức khác!");
         }
 
         if (Boolean.TRUE.equals(ticket.getCancelled())) {
-            throw new IllegalStateException("Vé này đã bị hủy, không thể check-in!");
+            throw new BusinessValidationException("Vé này đã bị hủy, không thể check-in!");
         }
 
         if (event.getStatus() != null && "CANCELLED".equalsIgnoreCase(event.getStatus())) {
-            throw new IllegalStateException("Sự kiện đã bị hủy, không thể check-in!");
+            throw new BusinessValidationException("Sự kiện đã bị hủy, không thể check-in!");
         }
 
         if (!ticket.getUserId().equals(user.getId())) {
-            throw new IllegalArgumentException("Thông tin người sở hữu vé không khớp!");
+            throw new BusinessValidationException("Thông tin người sở hữu vé không khớp!");
         }
 
         if (checkRepo.existsByTicket_TicketId(ticket.getTicketId())) {
-            throw new IllegalStateException(duplicateMessage);
+            throw new BusinessValidationException(duplicateMessage);
         }
 
         CheckInHistory history = new CheckInHistory(ticket, userId, eventId);
@@ -206,7 +193,7 @@ public class CheckInService {
     @Transactional(readOnly = true)
     public List<CheckInHistoryResponse> getCheckinHistory(Long organizerId, Long eventId) {
         if (organizerId == null) {
-            throw new IllegalArgumentException("Thiếu thông tin organizerId");
+            throw new BusinessValidationException("Thiếu thông tin organizerId");
         }
 
         List<CheckInHistory> histories = (eventId != null)
@@ -227,8 +214,8 @@ public class CheckInService {
 
         List<CheckInHistoryResponse> result = new ArrayList<>(histories.size());
         for (CheckInHistory history : histories) {
-            Event event = eventMap.computeIfAbsent(history.getEventId(), id -> eventRepo.findById(id).orElse(null));
-            Account user = userMap.computeIfAbsent(history.getUserId(), id -> accountRepo.findById(id).orElse(null));
+            Event event = eventMap.get(history.getEventId());
+            Account user = userMap.get(history.getUserId());
             if (event != null && user != null) {
                 result.add(new CheckInHistoryResponse(history, event, user));
             }

@@ -30,7 +30,7 @@ public class Account {
     @Column(nullable = false, length = 50)
     private String role = "user";
 
-    @Column(name = "is_active")
+    @Column(name = "is_active", nullable = false)
     @JsonProperty("is_active")
     private Boolean active = true;
 
@@ -38,7 +38,7 @@ public class Account {
     @JsonProperty("created_at")
     private LocalDateTime createdAt;
 
-    @Column(name = "updated_at")
+    @Column(name = "updated_at", nullable = false)
     @JsonProperty("updated_at")
     private LocalDateTime updatedAt;
 

@@ -4,6 +4,9 @@ import com.eventqr.dto.CompletedEventResponse;
 import com.eventqr.dto.FeedbackRequest;
 import com.eventqr.dto.FeedbackResponse;
 import com.eventqr.dto.OrganizerFeedbackResponse;
+import com.eventqr.exception.BusinessValidationException;
+import com.eventqr.exception.ForbiddenOperationException;
+import com.eventqr.exception.ResourceNotFoundException;
 import com.eventqr.model.Account;
 import com.eventqr.model.Event;
 import com.eventqr.model.EventTicket;
@@ -16,6 +19,7 @@ import com.eventqr.repository.FeedbackRepository;
 import com.eventqr.util.ImageUrlConverter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,14 +41,17 @@ public class FeedbackService {
     private final AccountRepository accountRepository;
     private final CheckinRepository checkinRepository;
     private final NotificationService notificationService;
+    private final PdfExportService pdfExportService;
 
+    @Autowired
     public FeedbackService(
             FeedbackRepository feedbackRepository,
             EventRepository eventRepository,
             EventTicketRepository eventTicketRepository,
             AccountRepository accountRepository,
             CheckinRepository checkinRepository,
-            NotificationService notificationService
+            NotificationService notificationService,
+            PdfExportService pdfExportService
     ) {
         this.feedbackRepository = feedbackRepository;
         this.eventRepository = eventRepository;
@@ -52,6 +59,7 @@ public class FeedbackService {
         this.accountRepository = accountRepository;
         this.checkinRepository = checkinRepository;
         this.notificationService = notificationService;
+        this.pdfExportService = pdfExportService;
     }
 
     @Transactional(readOnly = true)
@@ -104,29 +112,29 @@ public class FeedbackService {
 
     @Transactional
     public FeedbackResponse submitFeedback(FeedbackRequest request) {
-        if (request.getEventId() == null || request.getUserId() == null) {
-            throw new IllegalArgumentException("EventId và UserId không được để trống");
+        if (request == null || request.getEventId() == null || request.getUserId() == null) {
+            throw new BusinessValidationException("EventId và UserId không được để trống");
         }
         if (request.getRating() == null || request.getRating() < 1 || request.getRating() > 5) {
-            throw new IllegalArgumentException("Rating phải từ 1 đến 5");
+            throw new BusinessValidationException("Rating phải từ 1 đến 5");
         }
 
         Event event = eventRepository.findById(request.getEventId())
-                .orElseThrow(() -> new IllegalArgumentException("Sự kiện không tồn tại"));
+                .orElseThrow(() -> new ResourceNotFoundException("Sự kiện không tồn tại"));
 
         if (!isEventEnded(event, LocalDateTime.now())) {
-            throw new IllegalStateException("Sự kiện chưa kết thúc, không thể đánh giá. (Trạng thái hiện tại: "
+            throw new ForbiddenOperationException("Sự kiện chưa kết thúc, không thể đánh giá. (Trạng thái hiện tại: "
                     + (event.getStatus() != null ? event.getStatus() : "") + ")");
         }
 
         if (event.getOrganizerId().equals(request.getUserId())) {
-            throw new IllegalStateException("Bạn không thể đánh giá sự kiện do chính mình tổ chức!");
+            throw new ForbiddenOperationException("Bạn không thể đánh giá sự kiện do chính mình tổ chức!");
         }
 
         boolean hasTicket = eventTicketRepository.existsByEventIdAndUserId(request.getEventId(), request.getUserId());
         boolean hasCheckin = checkinRepository.existsByEventIdAndUserId(request.getEventId(), request.getUserId());
         if (!hasTicket && !hasCheckin) {
-            throw new IllegalStateException("Bạn chưa tham gia sự kiện này! Vui lòng đăng ký và tham gia trước khi đánh giá.");
+            throw new ForbiddenOperationException("Bạn chưa tham gia sự kiện này! Vui lòng đăng ký và tham gia trước khi đánh giá.");
         }
 
         Optional<Feedback> existingOpt = feedbackRepository.findByEventIdAndUserId(request.getEventId(), request.getUserId());
@@ -137,7 +145,7 @@ public class FeedbackService {
             Feedback existing = existingOpt.get();
             long hoursBetween = Duration.between(existing.getCreatedAt(), LocalDateTime.now()).toHours();
             if (hoursBetween > 24) {
-                throw new IllegalStateException("Bạn đã đánh giá sự kiện này rồi. Chỉ có thể cập nhật trong vòng 24 giờ sau khi đánh giá!");
+                throw new ForbiddenOperationException("Bạn đã đánh giá sự kiện này rồi. Chỉ có thể cập nhật trong vòng 24 giờ sau khi đánh giá!");
             }
             feedback = existing;
             isUpdate = true;
@@ -183,10 +191,7 @@ public class FeedbackService {
         Map<Long, Account> userMap = batchLoadAccounts(feedbacks);
 
         return feedbacks.stream()
-                .map(f -> {
-                    Account user = userMap.computeIfAbsent(f.getUserId(), id -> accountRepository.findById(id).orElse(null));
-                    return toFeedbackResponse(f, event, user);
-                })
+                .map(f -> toFeedbackResponse(f, event, userMap.get(f.getUserId())))
                 .collect(Collectors.toList());
     }
 
@@ -201,11 +206,7 @@ public class FeedbackService {
         Map<Long, Account> userMap = batchLoadAccounts(feedbacks);
 
         return feedbacks.stream()
-                .map(f -> {
-                    Event event = eventMap.computeIfAbsent(f.getEventId(), id -> eventRepository.findById(id).orElse(null));
-                    Account user = userMap.computeIfAbsent(f.getUserId(), id -> accountRepository.findById(id).orElse(null));
-                    return toFeedbackResponse(f, event, user);
-                })
+                .map(f -> toFeedbackResponse(f, eventMap.get(f.getEventId()), userMap.get(f.getUserId())))
                 .collect(Collectors.toList());
     }
 
@@ -221,8 +222,8 @@ public class FeedbackService {
 
         return feedbacks.stream()
                 .map(f -> {
-                    Event event = eventMap.computeIfAbsent(f.getEventId(), id -> eventRepository.findById(id).orElse(null));
-                    Account user = userMap.computeIfAbsent(f.getUserId(), id -> accountRepository.findById(id).orElse(null));
+                    Event event = eventMap.get(f.getEventId());
+                    Account user = userMap.get(f.getUserId());
 
                     String eventName = event != null ? event.getTitle() : "Sự kiện không tồn tại";
                     String userName = user != null ? user.getName() : "Khách ẩn danh";
@@ -263,27 +264,23 @@ public class FeedbackService {
         Map<Long, Account> userMap = batchLoadAccounts(feedbacks);
 
         return feedbacks.stream()
-                .map(f -> {
-                    Event event = eventMap.computeIfAbsent(f.getEventId(), id -> eventRepository.findById(id).orElse(null));
-                    Account user = userMap.computeIfAbsent(f.getUserId(), id -> accountRepository.findById(id).orElse(null));
-                    return toFeedbackResponse(f, event, user);
-                })
+                .map(f -> toFeedbackResponse(f, eventMap.get(f.getEventId()), userMap.get(f.getUserId())))
                 .collect(Collectors.toList());
     }
 
     @Transactional
     public FeedbackResponse replyFeedback(Long feedbackId, Long organizerId, String reply) {
         Feedback feedback = feedbackRepository.findById(feedbackId)
-                .orElseThrow(() -> new IllegalArgumentException("Feedback không tồn tại"));
+                .orElseThrow(() -> new ResourceNotFoundException("Feedback không tồn tại"));
 
         Event event = eventRepository.findById(feedback.getEventId())
-                .orElseThrow(() -> new IllegalArgumentException("Sự kiện không tồn tại"));
+                .orElseThrow(() -> new ResourceNotFoundException("Sự kiện không tồn tại"));
 
         if (!event.getOrganizerId().equals(organizerId)) {
-            throw new IllegalStateException("Bạn không có quyền reply feedback này!");
+            throw new ForbiddenOperationException("Bạn không có quyền reply feedback này!");
         }
         if (reply == null || reply.trim().isEmpty()) {
-            throw new IllegalArgumentException("Nội dung reply không được để trống");
+            throw new BusinessValidationException("Nội dung reply không được để trống");
         }
 
         feedback.setOrganizerReply(reply.trim());
@@ -303,6 +300,19 @@ public class FeedbackService {
 
         Account user = accountRepository.findById(saved.getUserId()).orElse(null);
         return toFeedbackResponse(saved, event, user);
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] exportFeedbacksPdf(Long eventId, Long requesterId, boolean isAdmin) {
+        Event event = eventRepository.findById(eventId)
+                .orElseThrow(() -> new ResourceNotFoundException("Sự kiện không tồn tại"));
+
+        if (!isAdmin && (requesterId == null || !event.getOrganizerId().equals(requesterId))) {
+            throw new ForbiddenOperationException("Bạn không có quyền xuất báo cáo đánh giá của sự kiện này");
+        }
+
+        List<Feedback> feedbacks = feedbackRepository.findByEventIdOrderByCreatedAtDesc(eventId);
+        return pdfExportService.generateEventFeedbackPdf(eventId, feedbacks);
     }
 
     private Map<Long, Account> batchLoadAccounts(List<Feedback> feedbacks) {

@@ -10,16 +10,21 @@ public class Event {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "event_id")
-    private Long eventId;   // SỬA ĐÚNG
+    private Long eventId;
 
-    @Column(name = "organizer_id")
+    @Column(name = "organizer_id", nullable = false)
     private Long organizerId;
 
+    @Column(name = "title", nullable = false, length = 255)
     private String title;
+
+    @Column(name = "description", columnDefinition = "TEXT")
     private String description;
+
+    @Column(name = "location", length = 255)
     private String location;
 
-    @Column(name = "image_url")
+    @Column(name = "image_url", length = 500)
     private String imageUrl;
 
     @Column(name = "start_time")
@@ -28,11 +33,19 @@ public class Event {
     @Column(name = "end_time")
     private LocalDateTime endTime;
 
+    @Column(name = "category", length = 100)
     private String category;
+
+    @Column(name = "max_participants")
     private Integer maxParticipants;
+
+    @Column(name = "status", nullable = false, length = 30)
     private String status;
 
+    @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
+
+    @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
     // GETTER SETTER CHUẨN

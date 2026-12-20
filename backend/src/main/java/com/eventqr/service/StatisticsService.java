@@ -1,6 +1,7 @@
 package com.eventqr.service;
 
 import com.eventqr.dto.EventStatisticsDTO;
+import com.eventqr.exception.BusinessValidationException;
 import com.eventqr.model.Event;
 import com.eventqr.model.EventTicket;
 import com.eventqr.repository.EventRepository;
@@ -36,7 +37,7 @@ public class StatisticsService {
     @Transactional(readOnly = true)
     public EventStatisticsDTO getOrganizerStatistics(Long organizerId) {
         if (organizerId == null) {
-            throw new IllegalArgumentException("Thiếu thông tin organizerId");
+            throw new BusinessValidationException("Thiếu thông tin organizerId");
         }
 
         List<Event> events = eventRepository.findByOrganizerIdOrderByCreatedAtDesc(organizerId);
@@ -95,16 +96,10 @@ public class StatisticsService {
 
     private Map<Long, List<EventTicket>> loadTicketsGroupedByEvent(List<Long> eventIds) {
         List<EventTicket> batched = eventTicketRepository.findByEventIdIn(eventIds);
-        if (batched != null && !batched.isEmpty()) {
-            return batched.stream().collect(Collectors.groupingBy(EventTicket::getEventId));
+        if (batched == null || batched.isEmpty()) {
+            return Collections.emptyMap();
         }
-
-        Map<Long, List<EventTicket>> fallback = new HashMap<>();
-        for (Long eventId : eventIds) {
-            List<EventTicket> list = eventTicketRepository.findByEventId(eventId);
-            fallback.put(eventId, list != null ? list : Collections.emptyList());
-        }
-        return fallback;
+        return batched.stream().collect(Collectors.groupingBy(EventTicket::getEventId));
     }
 
     private List<EventStatisticsDTO.TimeSeriesStat> calculateTimeSeriesStats(

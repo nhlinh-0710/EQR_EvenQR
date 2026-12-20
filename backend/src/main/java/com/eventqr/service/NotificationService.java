@@ -1,5 +1,8 @@
 package com.eventqr.service;
 
+import com.eventqr.exception.BusinessValidationException;
+import com.eventqr.exception.ForbiddenOperationException;
+import com.eventqr.exception.ResourceNotFoundException;
 import com.eventqr.model.Notification;
 import com.eventqr.repository.NotificationRepository;
 import org.slf4j.Logger;
@@ -183,10 +186,10 @@ public class NotificationService {
     @Transactional
     public void markAsRead(Long notificationId, Long userId) {
         Notification notification = notificationRepository.findById(notificationId)
-                .orElseThrow(() -> new IllegalArgumentException("Thông báo không tồn tại"));
+                .orElseThrow(() -> new ResourceNotFoundException("Thông báo không tồn tại"));
 
         if (!notification.getUserId().equals(userId)) {
-            throw new IllegalStateException("Bạn không có quyền truy cập thông báo này");
+            throw new ForbiddenOperationException("Bạn không có quyền truy cập thông báo này");
         }
 
         notification.setStatus(Notification.NotificationStatus.read);
@@ -196,7 +199,7 @@ public class NotificationService {
     @Transactional
     public int markAllAsRead(Long userId) {
         if (userId == null) {
-            throw new IllegalArgumentException("Thiếu thông tin userId");
+            throw new BusinessValidationException("Thiếu thông tin userId");
         }
         return notificationRepository.markAllAsReadByUserId(userId);
     }

@@ -48,20 +48,10 @@ public class DashboardService {
 
             List<Long> eventIds = events.stream().map(Event::getEventId).toList();
             List<EventTicket> tickets = ticketRepository.findByEventIdIn(eventIds);
-            long totalTicketsSold;
-            if (tickets != null && !tickets.isEmpty()) {
-                totalTicketsSold = tickets.stream().filter(t -> !Boolean.TRUE.equals(t.getCancelled())).count();
-            } else {
-                totalTicketsSold = events.stream()
-                        .mapToLong(e -> ticketRepository.findByEventId(e.getEventId()).stream()
-                                .filter(t -> !Boolean.TRUE.equals(t.getCancelled()))
-                                .count())
-                        .sum();
-            }
-
-            long totalAttendees = (checkinRepository != null)
-                    ? checkinRepository.countByEventIdIn(eventIds)
-                    : totalTicketsSold;
+            long totalTicketsSold = tickets == null ? 0L : tickets.stream()
+                    .filter(t -> !Boolean.TRUE.equals(t.getCancelled()))
+                    .count();
+            long totalAttendees = checkinRepository.countByEventIdIn(eventIds);
 
             return new DashboardStatsDTO(activeEvents, totalAttendees, totalTicketsSold, 0);
         }
@@ -70,10 +60,7 @@ public class DashboardService {
         allEvents.forEach(e -> EventServiceImpl.updateEventStatus(e, now));
         long activeEvents = allEvents.stream().filter(DashboardService::isEventActive).count();
         long totalTicketsSold = ticketRepository.countByCancelledFalse();
-        if (totalTicketsSold == 0) {
-            totalTicketsSold = ticketRepository.count();
-        }
-        long totalAttendees = (checkinRepository != null) ? checkinRepository.count() : totalTicketsSold;
+        long totalAttendees = checkinRepository.count();
 
         return new DashboardStatsDTO(activeEvents, totalAttendees, totalTicketsSold, 0);
     }

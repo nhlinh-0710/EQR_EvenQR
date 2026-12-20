@@ -1,6 +1,8 @@
 package com.eventqr.controller;
 
+import com.eventqr.dto.LoginRequest;
 import com.eventqr.dto.ProfileUpdateRequest;
+import com.eventqr.dto.RegisterRequest;
 import com.eventqr.model.Account;
 import com.eventqr.security.AuthenticatedUser;
 import com.eventqr.security.JwtService;
@@ -34,23 +36,33 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<Map<String, Object>> register(@RequestBody Account account) {
-        Map<String, Object> response = new HashMap<>();
-        if (account == null
-                || account.getEmail() == null || account.getEmail().isBlank()
-                || account.getPassword() == null || account.getPassword().isBlank()) {
-            response.put("success", false);
-            response.put("message", "Vui lòng cung cấp đầy đủ email và mật khẩu");
-            return ResponseEntity.badRequest().body(response);
+    public ResponseEntity<Map<String, Object>> register(@RequestBody RegisterRequest request) {
+        if (request == null
+                || request.getEmail() == null || request.getEmail().isBlank()
+                || request.getPassword() == null || request.getPassword().isBlank()) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("success", false, "message", "Vui lòng cung cấp đầy đủ email và mật khẩu"));
         }
-        if (account.getPassword().length() < 6) {
-            response.put("success", false);
-            response.put("message", "Mật khẩu phải có ít nhất 6 ký tự");
-            return ResponseEntity.badRequest().body(response);
+        if (request.getPassword().length() < 6) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("success", false, "message", "Mật khẩu phải có ít nhất 6 ký tự"));
         }
+
+        String displayName = (request.getName() != null && !request.getName().isBlank())
+                ? request.getName().trim()
+                : request.getEmail().trim();
+
+        Account account = new Account(
+                displayName,
+                request.getEmail(),
+                request.getPassword(),
+                request.getPhone(),
+                request.getRole()
+        );
 
         boolean success = authService.register(account);
         if (success) {
+            Map<String, Object> response = new HashMap<>();
             response.put("success", true);
             response.put("message", "Đăng ký thành công");
             response.put("account", account);
@@ -58,23 +70,21 @@ public class AuthController {
             attachJwtIfAvailable(response, account);
             return ResponseEntity.ok(response);
         }
-        response.put("success", false);
-        response.put("message", "Email đã tồn tại");
-        return ResponseEntity.badRequest().body(response);
+        return ResponseEntity.badRequest()
+                .body(Map.of("success", false, "message", "Email đã tồn tại"));
     }
 
     @PostMapping("/login")
-    public ResponseEntity<Map<String, Object>> login(@RequestBody Account account) {
-        Map<String, Object> response = new HashMap<>();
-        if (account == null || account.getEmail() == null || account.getPassword() == null) {
-            response.put("success", false);
-            response.put("message", "Vui lòng nhập email và mật khẩu");
-            return ResponseEntity.badRequest().body(response);
+    public ResponseEntity<Map<String, Object>> login(@RequestBody LoginRequest request) {
+        if (request == null || request.getEmail() == null || request.getPassword() == null) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("success", false, "message", "Vui lòng nhập email và mật khẩu"));
         }
 
-        Optional<Account> found = authService.login(account.getEmail(), account.getPassword());
+        Optional<Account> found = authService.login(request.getEmail(), request.getPassword());
         if (found.isPresent()) {
             Account userAccount = found.get();
+            Map<String, Object> response = new HashMap<>();
             response.put("success", true);
             response.put("message", "Đăng nhập thành công");
             response.put("account", userAccount);
@@ -82,9 +92,7 @@ public class AuthController {
             attachJwtIfAvailable(response, userAccount);
             return ResponseEntity.ok(response);
         }
-        response.put("success", false);
-        response.put("message", "Sai email hoặc mật khẩu");
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(Map.of("success", false, "message", "Sai email hoặc mật khẩu"));
     }
 
     @GetMapping("/me")

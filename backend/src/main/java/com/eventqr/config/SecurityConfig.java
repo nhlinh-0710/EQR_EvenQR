@@ -88,7 +88,17 @@ public class SecurityConfig {
         if (enforceJwt) {
             http.authorizeHttpRequests(auth -> auth
                     .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                    .requestMatchers("/api/auth/**", "/ws/**", "/images/**", "/api/images/**", "/api/chatbot/**").permitAll()
+                    .requestMatchers(
+                            "/api/auth/login",
+                            "/api/auth/register",
+                            "/api/auth/forgot",
+                            "/api/auth/health",
+                            "/api/auth/test",
+                            "/ws/**",
+                            "/images/**",
+                            "/api/images/**",
+                            "/api/chatbot/**"
+                    ).permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/events", "/api/events/*", "/api/feedback/event/*").permitAll()
                     .requestMatchers("/api/admin/**").hasAnyRole("ORGANIZER", "ADMIN")
                     .anyRequest().authenticated()
@@ -107,7 +117,6 @@ public class SecurityConfig {
             configuration.setAllowedOriginPatterns(List.of("*"));
         } else {
             configuration.setAllowedOriginPatterns(allowedOrigins);
-            configuration.setAllowedOrigins(allowedOrigins);
         }
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));

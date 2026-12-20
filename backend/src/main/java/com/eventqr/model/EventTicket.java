@@ -15,7 +15,6 @@ public class EventTicket {
     @Column(name = "event_id", nullable = false)
     private Long eventId;
 
-    // CHUYỂN TỪ Integer → Long
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
@@ -34,14 +33,14 @@ public class EventTicket {
     @Column(name = "ticket_type", nullable = false, length = 50)
     private String ticketType;
 
-    @Column
+    @Column(name = "note", columnDefinition = "TEXT")
     private String note;
 
     @Column(name = "registered_at", nullable = false)
     private LocalDateTime registeredAt = LocalDateTime.now();
 
     @Column(name = "cancelled", nullable = false)
-    private Boolean cancelled = false; // Đánh dấu vé có bị user hủy không
+    private Boolean cancelled = false;
 
     // ---- GET/SET ----
 

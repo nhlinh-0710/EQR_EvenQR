@@ -23,63 +23,67 @@ import java.util.stream.Collectors;
 public class ChatbotService {
 
     private static final Logger logger = LoggerFactory.getLogger(ChatbotService.class);
+    private static final DateTimeFormatter EVENT_DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+
+    private final EventRepository eventRepository;
+    private final ObjectMapper objectMapper;
+    private final RestTemplate restTemplate;
+    private final String geminiApiKey;
+    private final String geminiApiUrl;
 
     @Autowired
-    private EventRepository eventRepository;
-
-    @Value("${gemini.api.key:}")
-    private String geminiApiKey;
-
-    @Value("${gemini.api.url:https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent}")
-    private String geminiApiUrl;
-
-    private final RestTemplate restTemplate = new RestTemplate();
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    public ChatbotService(
+            EventRepository eventRepository,
+            ObjectMapper objectMapper,
+            @Value("${gemini.api.key:}") String geminiApiKey,
+            @Value("${gemini.api.url:https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent}") String geminiApiUrl
+    ) {
+        this.eventRepository = eventRepository;
+        this.objectMapper = objectMapper;
+        this.restTemplate = new RestTemplate();
+        this.geminiApiKey = geminiApiKey;
+        this.geminiApiUrl = geminiApiUrl;
+    }
 
     public ChatbotResponse processMessage(ChatbotRequest request) {
         try {
-            // Nếu không có API key, dùng intelligent fallback
             if (geminiApiKey == null || geminiApiKey.isEmpty()) {
                 return getIntelligentResponse(request.getMessage());
             }
 
-            // Lấy thông tin sự kiện để làm context
             String eventContext = buildEventContext();
-
-            // Xây dựng prompt với context về sự kiện
             String prompt = buildEnhancedPrompt(request.getMessage(), eventContext);
-
-            // Gọi Google Gemini API
             String aiResponse = callGeminiAPI(prompt);
 
             return new ChatbotResponse(true, aiResponse, request.getConversationId(), null);
 
         } catch (Exception e) {
-            logger.error("❌ Lỗi khi xử lý chatbot message: {}", e.getMessage(), e);
-            // Fallback to intelligent response
+            logger.error("Error processing chatbot message: {}", e.getMessage(), e);
             return getIntelligentResponse(request.getMessage());
         }
     }
 
+    private List<Event> getUpcomingEvents() {
+        LocalDateTime now = LocalDateTime.now();
+        return eventRepository.findAll().stream()
+                .filter(e -> e.getStartTime() != null
+                        && !"CANCELLED".equalsIgnoreCase(e.getStatus())
+                        && e.getStartTime().isAfter(now))
+                .sorted(Comparator.comparing(Event::getStartTime))
+                .collect(Collectors.toList());
+    }
+
     private String buildEventContext() {
         try {
-            List<Event> upcomingEvents = eventRepository.findAll()
-                .stream()
-                .filter(e -> {
-                    if (e.getStartTime() == null) return false;
-                    if (e.getStatus() != null && e.getStatus().equalsIgnoreCase("CANCELLED")) return false;
-                    return e.getStartTime().isAfter(LocalDateTime.now());
-                })
-                .limit(20)
-                .collect(Collectors.toList());
+            List<Event> upcomingEvents = getUpcomingEvents().stream()
+                    .limit(20)
+                    .toList();
 
             if (upcomingEvents.isEmpty()) {
                 return "Hiện tại không có sự kiện sắp diễn ra.";
             }
 
             StringBuilder context = new StringBuilder("Danh sách sự kiện sắp diễn ra:\n");
-            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
-
             for (Event event : upcomingEvents) {
                 context.append(String.format(
                     "- %s (ID: %d): %s tại %s, ngày %s. Danh mục: %s. Số lượng tối đa: %d\n",
@@ -87,7 +91,7 @@ public class ChatbotService {
                     event.getEventId(),
                     event.getDescription() != null ? event.getDescription().substring(0, Math.min(100, event.getDescription().length())) : "Không có mô tả",
                     event.getLocation(),
-                    event.getStartTime() != null ? event.getStartTime().format(formatter) : "Chưa xác định",
+                    event.getStartTime() != null ? event.getStartTime().format(EVENT_DATE_FORMATTER) : "Chưa xác định",
                     event.getCategory() != null ? event.getCategory() : "N/A",
                     event.getMaxParticipants() != null ? event.getMaxParticipants() : 0
                 ));
@@ -398,7 +402,7 @@ public class ChatbotService {
             return new ChatbotResponse(true, response.toString(), null, null);
             
         } catch (Exception e) {
-            logger.error("❌ Lỗi khi tìm kiếm sự kiện theo tên: {}", e.getMessage(), e);
+            logger.error("Error searching events by location: {}", e.getMessage(), e);
             return new ChatbotResponse(true,
                 "Xin lỗi, tôi không thể tìm kiếm sự kiện lúc này. " +
                 "Vui lòng truy cập trang chủ để xem danh sách sự kiện. 📅", null, null);
@@ -476,7 +480,7 @@ public class ChatbotService {
             return new ChatbotResponse(true, response.toString(), null, null);
             
         } catch (Exception e) {
-            logger.error("❌ Lỗi khi tìm kiếm sự kiện theo danh mục: {}", e.getMessage(), e);
+            logger.error("Error searching events by category: {}", e.getMessage(), e);
             return new ChatbotResponse(true,
                 "Xin lỗi, tôi không thể tìm kiếm sự kiện lúc này.", null, null);
         }
@@ -486,28 +490,23 @@ public class ChatbotService {
         try {
             String lowerMessage = userMessage.toLowerCase();
             LocalDateTime now = LocalDateTime.now();
-            final LocalDateTime[] filterTimeArray = {now};
+            LocalDateTime filterTime = now.plusDays(30);
             
             if (lowerMessage.contains("hôm nay") || lowerMessage.contains("today")) {
-                filterTimeArray[0] = now.plusDays(1);
+                filterTime = now.plusDays(1);
             } else if (lowerMessage.contains("tuần này") || lowerMessage.contains("this week")) {
-                filterTimeArray[0] = now.plusWeeks(1);
+                filterTime = now.plusWeeks(1);
             } else if (lowerMessage.contains("tháng này") || lowerMessage.contains("this month")) {
-                filterTimeArray[0] = now.plusMonths(1);
+                filterTime = now.plusMonths(1);
             } else if (lowerMessage.contains("ngày mai") || lowerMessage.contains("tomorrow")) {
-                filterTimeArray[0] = now.plusDays(2);
+                filterTime = now.plusDays(2);
             } else if (lowerMessage.contains("sớm nhất") || lowerMessage.contains("soonest")) {
-                filterTimeArray[0] = now.plusDays(7);
+                filterTime = now.plusDays(7);
             }
-            final LocalDateTime filterTime = filterTimeArray[0];
+            final LocalDateTime cutoffTime = filterTime;
             
-            List<Event> filteredEvents = eventRepository.findAll().stream()
-                .filter(e -> {
-                    if (e.getStartTime() == null) return false;
-                    if (e.getStatus() != null && e.getStatus().equalsIgnoreCase("CANCELLED")) return false;
-                    return e.getStartTime().isAfter(now) && e.getStartTime().isBefore(filterTime);
-                })
-                .sorted((e1, e2) -> e1.getStartTime().compareTo(e2.getStartTime()))
+            List<Event> filteredEvents = getUpcomingEvents().stream()
+                .filter(e -> e.getStartTime().isBefore(cutoffTime))
                 .limit(5)
                 .collect(Collectors.toList());
             
@@ -520,20 +519,19 @@ public class ChatbotService {
             StringBuilder response = new StringBuilder();
             response.append(String.format("📅 Tìm thấy %d sự kiện:\n\n", filteredEvents.size()));
             
-            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
             for (int i = 0; i < filteredEvents.size(); i++) {
                 Event event = filteredEvents.get(i);
                 response.append(String.format("**%d. %s**\n", i + 1, event.getTitle()));
                 response.append(String.format("   📍 %s | 📅 %s\n", 
                     event.getLocation(),
-                    event.getStartTime().format(formatter)));
+                    event.getStartTime().format(EVENT_DATE_FORMATTER)));
                 response.append("\n");
             }
             
             return new ChatbotResponse(true, response.toString(), null, null);
             
         } catch (Exception e) {
-            logger.error("❌ Lỗi khi tìm kiếm sự kiện theo danh mục: {}", e.getMessage(), e);
+            logger.error("Error searching events by time: {}", e.getMessage(), e);
             return new ChatbotResponse(true,
                 "Xin lỗi, tôi không thể tìm kiếm sự kiện lúc này.", null, null);
         }
@@ -541,27 +539,17 @@ public class ChatbotService {
 
     private ChatbotResponse searchEventsByName(String userMessage) {
         try {
-            List<Event> allEvents = eventRepository.findAll();
-            LocalDateTime now = LocalDateTime.now();
-            
-            // Extract potential event name keywords
             String[] words = userMessage.toLowerCase().split("\\s+");
             List<String> keywords = Arrays.stream(words)
                 .filter(w -> w.length() > 3)
                 .collect(Collectors.toList());
             
-            List<Event> matchedEvents = allEvents.stream()
+            List<Event> matchedEvents = getUpcomingEvents().stream()
                 .filter(e -> {
-                    if (e.getStartTime() == null) return false;
-                    if (e.getStatus() != null && e.getStatus().equalsIgnoreCase("CANCELLED")) return false;
-                    if (!e.getStartTime().isAfter(now)) return false;
-                    
                     String title = e.getTitle() != null ? e.getTitle().toLowerCase() : "";
                     String desc = e.getDescription() != null ? e.getDescription().toLowerCase() : "";
-                    
                     return keywords.stream().anyMatch(k -> title.contains(k) || desc.contains(k));
                 })
-                .sorted((e1, e2) -> e1.getStartTime().compareTo(e2.getStartTime()))
                 .limit(5)
                 .collect(Collectors.toList());
             
@@ -578,7 +566,6 @@ public class ChatbotService {
             StringBuilder response = new StringBuilder();
             response.append(String.format("🔍 Tìm thấy %d sự kiện phù hợp:\n\n", matchedEvents.size()));
             
-            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
             for (int i = 0; i < matchedEvents.size(); i++) {
                 Event event = matchedEvents.get(i);
                 response.append(String.format("**%d. %s**\n", i + 1, event.getTitle()));
@@ -587,14 +574,14 @@ public class ChatbotService {
                 }
                 response.append(String.format("   📍 %s | 📅 %s\n", 
                     event.getLocation(),
-                    event.getStartTime().format(formatter)));
+                    event.getStartTime().format(EVENT_DATE_FORMATTER)));
                 response.append("\n");
             }
             
             return new ChatbotResponse(true, response.toString(), null, null);
             
         } catch (Exception e) {
-            logger.error("❌ Lỗi khi tìm kiếm sự kiện theo danh mục: {}", e.getMessage(), e);
+            logger.error("Error searching events by name: {}", e.getMessage(), e);
             return new ChatbotResponse(true,
                 "Xin lỗi, tôi không thể tìm kiếm sự kiện lúc này.", null, null);
         }
@@ -712,7 +699,7 @@ public class ChatbotService {
             return new ChatbotResponse(true, response.toString(), null, null);
             
         } catch (Exception e) {
-            logger.error("❌ Lỗi khi lấy danh sách sự kiện: {}", e.getMessage(), e);
+            logger.error("Error fetching upcoming events: {}", e.getMessage(), e);
             return new ChatbotResponse(true,
                 "Xin lỗi, tôi không thể lấy danh sách sự kiện lúc này. " +
                 "Vui lòng truy cập trang chủ để xem. 📅", null, null);

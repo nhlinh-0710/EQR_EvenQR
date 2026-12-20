@@ -11,8 +11,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Optional;
-
 @Service
 public class AdminEventService {
 
@@ -39,19 +37,14 @@ public class AdminEventService {
 
     @Transactional
     public void deleteEventCascade(Long eventId, Long requesterOrganizerId, boolean isAdmin) {
-        Optional<Event> eventOpt = eventRepository.findById(eventId);
-        if (eventOpt.isEmpty() && !eventRepository.existsById(eventId)) {
-            throw new ResourceNotFoundException("Không tìm thấy sự kiện có id = " + eventId);
-        }
+        Event event = eventRepository.findById(eventId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sự kiện có id = " + eventId));
 
-        if (eventOpt.isPresent()) {
-            Event event = eventOpt.get();
-            if (!isAdmin && requesterOrganizerId != null && !event.getOrganizerId().equals(requesterOrganizerId)) {
-                throw new ForbiddenOperationException("Bạn không có quyền xóa sự kiện của Ban tổ chức khác");
-            }
-            if (event.getImageUrl() != null && !event.getImageUrl().isBlank()) {
-                fileStorageService.deleteFile(event.getImageUrl());
-            }
+        if (!isAdmin && requesterOrganizerId != null && !event.getOrganizerId().equals(requesterOrganizerId)) {
+            throw new ForbiddenOperationException("Bạn không có quyền xóa sự kiện của Ban tổ chức khác");
+        }
+        if (event.getImageUrl() != null && !event.getImageUrl().isBlank()) {
+            fileStorageService.deleteFile(event.getImageUrl());
         }
 
         feedbackRepository.deleteByEventId(eventId);

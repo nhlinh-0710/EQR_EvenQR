@@ -1,0 +1,25 @@
+#!/usr/bin/env sh
+set -eu
+
+MAVEN_VERSION="3.9.9"
+MAVEN_DIST_URL="https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${MAVEN_VERSION}/apache-maven-${MAVEN_VERSION}-bin.zip"
+WRAPPER_HOME="${HOME}/.m2/wrapper/dists/apache-maven-${MAVEN_VERSION}"
+MVN_BIN="${WRAPPER_HOME}/apache-maven-${MAVEN_VERSION}/bin/mvn"
+
+if [ ! -x "${MVN_BIN}" ]; then
+  echo "[MVNW] Downloading Apache Maven ${MAVEN_VERSION} (first run only)..."
+  mkdir -p "${WRAPPER_HOME}"
+  ZIP_FILE="${WRAPPER_HOME}/apache-maven-${MAVEN_VERSION}-bin.zip"
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL "${MAVEN_DIST_URL}" -o "${ZIP_FILE}"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -qO "${ZIP_FILE}" "${MAVEN_DIST_URL}"
+  else
+    echo "[MVNW] Neither curl nor wget found. Please install Maven manually." >&2
+    exit 1
+  fi
+  unzip -qo "${ZIP_FILE}" -d "${WRAPPER_HOME}"
+  rm -f "${ZIP_FILE}"
+fi
+
+exec "${MVN_BIN}" "$@"

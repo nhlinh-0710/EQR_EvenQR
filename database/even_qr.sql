@@ -1,6 +1,7 @@
 -- =========================================================
 -- EventQR Database Schema (MySQL 8.0+)
 -- =========================================================
+SET NAMES utf8mb4;
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
 SET time_zone = "+00:00";
@@ -43,8 +44,11 @@ CREATE TABLE IF NOT EXISTS `event` (
   `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   `updated_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
   PRIMARY KEY (`event_id`),
-  KEY `idx_event_organizer` (`organizer_id`),
+  KEY `idx_event_organizer_created` (`organizer_id`, `created_at`),
   KEY `idx_event_status_time` (`status`, `start_time`, `end_time`),
+  KEY `idx_event_category` (`category`),
+  CONSTRAINT `chk_event_max_participants`
+      CHECK (`max_participants` IS NULL OR `max_participants` > 0),
   CONSTRAINT `fk_event_organizer`
       FOREIGN KEY (`organizer_id`) REFERENCES `account` (`user_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -63,6 +67,7 @@ CREATE TABLE IF NOT EXISTS `event_ticket` (
   `registered_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   `cancelled` TINYINT(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`ticket_id`),
+  UNIQUE KEY `uk_ticket_event_user` (`event_id`, `user_id`),
   KEY `idx_ticket_event_cancelled` (`event_id`, `cancelled`),
   KEY `idx_ticket_user` (`user_id`),
   CONSTRAINT `fk_ticket_event`
@@ -80,8 +85,9 @@ CREATE TABLE IF NOT EXISTS `checkin_history` (
   `checkin_time` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_checkin_ticket` (`ticket_id`),
-  KEY `idx_checkin_event` (`event_id`),
+  KEY `idx_checkin_event_user` (`event_id`, `user_id`),
   KEY `idx_checkin_user` (`user_id`),
+  KEY `idx_checkin_time` (`checkin_time`),
   CONSTRAINT `fk_checkin_ticket`
       FOREIGN KEY (`ticket_id`) REFERENCES `event_ticket` (`ticket_id`) ON DELETE CASCADE,
   CONSTRAINT `fk_checkin_event`
@@ -102,8 +108,8 @@ CREATE TABLE IF NOT EXISTS `feedbacks` (
   `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   PRIMARY KEY (`feedback_id`),
   UNIQUE KEY `uniq_event_user_feedback` (`event_id`, `user_id`),
-  KEY `idx_fb_event` (`event_id`),
-  KEY `idx_fb_user` (`user_id`),
+  KEY `idx_fb_event_created` (`event_id`, `created_at`),
+  KEY `idx_fb_user_created` (`user_id`, `created_at`),
   CONSTRAINT `fk_feedbacks_event`
       FOREIGN KEY (`event_id`) REFERENCES `event` (`event_id`) ON DELETE CASCADE,
   CONSTRAINT `fk_feedbacks_user`
@@ -121,6 +127,8 @@ CREATE TABLE IF NOT EXISTS `notifications` (
   `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   PRIMARY KEY (`notification_id`),
   KEY `idx_notif_user_status` (`user_id`, `status`),
+  KEY `idx_notif_user_created` (`user_id`, `created_at`),
+  KEY `idx_notif_dedup` (`user_id`, `event_id`, `title`),
   KEY `idx_notif_event` (`event_id`),
   CONSTRAINT `fk_notifications_user`
       FOREIGN KEY (`user_id`) REFERENCES `account` (`user_id`) ON DELETE CASCADE,

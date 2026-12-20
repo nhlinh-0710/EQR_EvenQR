@@ -2,6 +2,8 @@ package com.eventqr.service;
 
 import com.eventqr.dto.AttendeeResponse;
 import com.eventqr.dto.AttendeeStatistics;
+import com.eventqr.exception.ForbiddenOperationException;
+import com.eventqr.exception.ResourceNotFoundException;
 import com.eventqr.model.CheckInHistory;
 import com.eventqr.model.Event;
 import com.eventqr.model.EventTicket;
@@ -37,10 +39,10 @@ public class AttendeeService {
     @Transactional(readOnly = true)
     public List<AttendeeResponse> getAttendeesByEventId(Long eventId, Long organizerId) {
         Event event = eventRepository.findById(eventId)
-                .orElseThrow(() -> new IllegalArgumentException("Sự kiện không tồn tại"));
+                .orElseThrow(() -> new ResourceNotFoundException("Sự kiện không tồn tại"));
 
         if (!event.getOrganizerId().equals(organizerId)) {
-            throw new IllegalStateException("Bạn không có quyền xem danh sách người tham dự của sự kiện này");
+            throw new ForbiddenOperationException("Bạn không có quyền xem danh sách người tham dự của sự kiện này");
         }
 
         List<EventTicket> tickets = ticketRepository.findByEventId(eventId);
@@ -48,7 +50,6 @@ public class AttendeeService {
             return Collections.emptyList();
         }
 
-        // Batch-fetch check-ins to avoid N+1 queries and populate checkedInAt timestamp
         Map<Long, LocalDateTime> checkinByUser = new HashMap<>();
         Map<Long, LocalDateTime> checkinByTicket = new HashMap<>();
         List<CheckInHistory> checkins = checkinRepository.findByEventId(eventId);
@@ -69,14 +70,11 @@ public class AttendeeService {
                             ticket.getTicketId(),
                             checkinByUser.get(ticket.getUserId())
                     );
-                    boolean isCheckedIn = checkedInAt != null
-                            || (checkins == null || checkins.isEmpty())
-                               && checkinRepository.existsByEventIdAndUserId(eventId, ticket.getUserId());
 
                     String status;
                     if (Boolean.TRUE.equals(ticket.getCancelled())) {
                         status = "CANCELLED";
-                    } else if (isCheckedIn) {
+                    } else if (checkedInAt != null) {
                         status = "CHECKED_IN";
                     } else {
                         status = "REGISTERED";
@@ -103,10 +101,10 @@ public class AttendeeService {
     @Transactional(readOnly = true)
     public AttendeeStatistics getAttendeeStatistics(Long eventId, Long organizerId) {
         Event event = eventRepository.findById(eventId)
-                .orElseThrow(() -> new IllegalArgumentException("Sự kiện không tồn tại"));
+                .orElseThrow(() -> new ResourceNotFoundException("Sự kiện không tồn tại"));
 
         if (!event.getOrganizerId().equals(organizerId)) {
-            throw new IllegalStateException("Bạn không có quyền xem thống kê của sự kiện này");
+            throw new ForbiddenOperationException("Bạn không có quyền xem thống kê của sự kiện này");
         }
 
         List<EventTicket> tickets = ticketRepository.findByEventId(eventId);
@@ -143,8 +141,7 @@ public class AttendeeService {
         if (!events.isEmpty()) {
             List<Long> eventIds = events.stream().map(Event::getEventId).toList();
             List<EventTicket> batchedTickets = ticketRepository.findByEventIdIn(eventIds);
-
-            if (batchedTickets != null && !batchedTickets.isEmpty()) {
+            if (batchedTickets != null) {
                 for (EventTicket t : batchedTickets) {
                     if (Boolean.TRUE.equals(t.getCancelled())) {
                         totalCancelled++;
@@ -152,22 +149,8 @@ public class AttendeeService {
                         totalRegistered++;
                     }
                 }
-                long batchCheckins = checkinRepository.countByEventIdIn(eventIds);
-                if (batchCheckins > 0) {
-                    totalCheckedIn = (int) batchCheckins;
-                } else {
-                    for (Event event : events) {
-                        totalCheckedIn += checkinRepository.countByEventId(event.getEventId());
-                    }
-                }
-            } else {
-                for (Event event : events) {
-                    List<EventTicket> tickets = ticketRepository.findByEventId(event.getEventId());
-                    totalCancelled += (int) tickets.stream().filter(t -> Boolean.TRUE.equals(t.getCancelled())).count();
-                    totalRegistered += (int) tickets.stream().filter(t -> !Boolean.TRUE.equals(t.getCancelled())).count();
-                    totalCheckedIn += checkinRepository.countByEventId(event.getEventId());
-                }
             }
+            totalCheckedIn = (int) checkinRepository.countByEventIdIn(eventIds);
         }
 
         int totalPending = Math.max(0, totalRegistered - totalCheckedIn);

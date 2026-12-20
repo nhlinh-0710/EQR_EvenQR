@@ -17,39 +17,43 @@ public class ChatbotController {
 
     private static final Logger logger = LoggerFactory.getLogger(ChatbotController.class);
 
+    private final ChatbotService chatbotService;
+
     @Autowired
-    private ChatbotService chatbotService;
+    public ChatbotController(ChatbotService chatbotService) {
+        this.chatbotService = chatbotService;
+    }
 
     @PostMapping("/chat")
-    public ResponseEntity<?> chat(@RequestBody ChatbotRequest request) {
-        try {
-            if (request == null || request.getMessage() == null || request.getMessage().trim().isEmpty()) {
-                return ResponseEntity.badRequest()
+    public ResponseEntity<Map<String, Object>> chat(@RequestBody ChatbotRequest request) {
+        if (request == null || request.getMessage() == null || request.getMessage().trim().isEmpty()) {
+            return ResponseEntity.badRequest()
                     .body(Map.of("success", false, "message", "Vui lòng nhập câu hỏi"));
-            }
+        }
 
+        try {
             ChatbotResponse response = chatbotService.processMessage(request);
-            
             if (response.isSuccess()) {
-                // Return consistent format
                 return ResponseEntity.ok(Map.of(
-                    "success", true,
-                    "message", response.getMessage(),
-                    "conversationId", response.getConversationId() != null ? response.getConversationId() : ""
+                        "success", true,
+                        "message", response.getMessage(),
+                        "conversationId", response.getConversationId() != null ? response.getConversationId() : ""
                 ));
-            } else {
-                return ResponseEntity.status(500)
-                    .body(Map.of("success", false, "message", response.getMessage(), "error", response.getError() != null ? response.getError() : ""));
             }
+            return ResponseEntity.internalServerError().body(Map.of(
+                    "success", false,
+                    "message", response.getMessage(),
+                    "error", response.getError() != null ? response.getError() : ""
+            ));
         } catch (Exception e) {
-            logger.error("❌ Lỗi xử lý chatbot request: {}", e.getMessage(), e);
-            return ResponseEntity.status(500)
-                .body(Map.of("success", false, "message", "Lỗi xử lý yêu cầu: " + e.getMessage()));
+            logger.error("Error processing chatbot request: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError()
+                    .body(Map.of("success", false, "message", "Đã xảy ra lỗi khi xử lý yêu cầu chatbot. Vui lòng thử lại sau."));
         }
     }
 
     @GetMapping("/health")
-    public ResponseEntity<?> health() {
+    public ResponseEntity<Map<String, String>> health() {
         return ResponseEntity.ok(Map.of("status", "ok", "service", "chatbot"));
     }
 }

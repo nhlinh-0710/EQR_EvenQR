@@ -2,15 +2,14 @@ package com.eventqr.controller;
 
 import com.eventqr.dto.AttendeeResponse;
 import com.eventqr.dto.AttendeeStatistics;
+import com.eventqr.exception.BusinessValidationException;
 import com.eventqr.security.SecurityUtils;
 import com.eventqr.service.AttendeeService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api")
@@ -24,53 +23,33 @@ public class AttendeeController {
     }
 
     @GetMapping("/events/{eventId}/attendees")
-    public ResponseEntity<?> getAttendeesByEvent(
+    public ResponseEntity<List<AttendeeResponse>> getAttendeesByEvent(
             @PathVariable Long eventId,
             @RequestHeader(value = "X-Organizer-Id", required = false) Long organizerIdHeader,
             @RequestParam(value = "organizerId", required = false) Long organizerIdParam
     ) {
         Long organizerId = SecurityUtils.resolveOrganizerId(organizerIdHeader, organizerIdParam);
         if (organizerId == null) {
-            return ResponseEntity.badRequest()
-                    .body(Map.of("success", false, "message", "Thiếu thông tin organizerId"));
+            throw new BusinessValidationException("Thiếu thông tin organizerId");
         }
-        try {
-            List<AttendeeResponse> attendees = attendeeService.getAttendeesByEventId(eventId, organizerId);
-            return ResponseEntity.ok(attendees);
-        } catch (IllegalStateException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(Map.of("success", false, "message", e.getMessage()));
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(Map.of("success", false, "message", e.getMessage()));
-        }
+        return ResponseEntity.ok(attendeeService.getAttendeesByEventId(eventId, organizerId));
     }
 
     @GetMapping("/events/{eventId}/attendees/statistics")
-    public ResponseEntity<?> getEventAttendeeStatistics(
+    public ResponseEntity<AttendeeStatistics> getEventAttendeeStatistics(
             @PathVariable Long eventId,
             @RequestHeader(value = "X-Organizer-Id", required = false) Long organizerIdHeader,
             @RequestParam(value = "organizerId", required = false) Long organizerIdParam
     ) {
         Long organizerId = SecurityUtils.resolveOrganizerId(organizerIdHeader, organizerIdParam);
         if (organizerId == null) {
-            return ResponseEntity.badRequest()
-                    .body(Map.of("success", false, "message", "Thiếu thông tin organizerId"));
+            throw new BusinessValidationException("Thiếu thông tin organizerId");
         }
-        try {
-            AttendeeStatistics stats = attendeeService.getAttendeeStatistics(eventId, organizerId);
-            return ResponseEntity.ok(stats);
-        } catch (IllegalStateException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(Map.of("success", false, "message", e.getMessage()));
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(Map.of("success", false, "message", e.getMessage()));
-        }
+        return ResponseEntity.ok(attendeeService.getAttendeeStatistics(eventId, organizerId));
     }
 
     @GetMapping("/organizer/{organizerId}/attendees/statistics")
-    public ResponseEntity<?> getAllEventsAttendeeStatistics(@PathVariable Long organizerId) {
+    public ResponseEntity<AttendeeStatistics> getAllEventsAttendeeStatistics(@PathVariable Long organizerId) {
         Long resolvedId = SecurityUtils.resolveOrganizerId(organizerId);
         return ResponseEntity.ok(attendeeService.getAllEventsStatistics(resolvedId));
     }

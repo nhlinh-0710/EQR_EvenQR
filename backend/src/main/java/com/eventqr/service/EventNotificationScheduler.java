@@ -38,139 +38,101 @@ public class EventNotificationScheduler {
         this.notificationService = notificationService;
     }
 
-    /**
-     * Chạy mỗi 15 phút để kiểm tra và gửi thông báo cho các sự kiện sắp bắt đầu
-     * Cron: 0 0/15 * * * ? = mỗi 15 phút
-     */
     @Scheduled(cron = "0 0/15 * * * ?")
     @Transactional
     public void notifyUsersAboutEventsStartingSoon() {
         try {
-            logger.info("🔔 Bắt đầu kiểm tra sự kiện sắp bắt đầu...");
-            
+            logger.info("Checking for events starting within the next hour...");
+
             LocalDateTime now = LocalDateTime.now();
-            LocalDateTime oneHourLater = now.plusHours(1);
-            
-            // Tìm các sự kiện sắp bắt đầu (trong khoảng 1 giờ tới)
-            List<Event> eventsStartingSoon = eventRepository.findEventsStartingSoon(now, oneHourLater);
-            
+            List<Event> eventsStartingSoon = eventRepository.findEventsStartingSoon(now, now.plusHours(1));
+
             if (eventsStartingSoon.isEmpty()) {
-                logger.info("📭 Không có sự kiện nào sắp bắt đầu");
+                logger.debug("No events starting soon");
                 return;
             }
-            
-            logger.info("📅 Tìm thấy {} sự kiện sắp bắt đầu", eventsStartingSoon.size());
-            
+
+            logger.info("Found {} events starting soon", eventsStartingSoon.size());
             int totalNotifications = 0;
-            
+
             for (Event event : eventsStartingSoon) {
                 try {
-                    // Lấy danh sách users đã đăng ký sự kiện này
-                    List<EventTicket> tickets = eventTicketRepository.findByEventId(event.getEventId())
-                        .stream()
-                        .filter(t -> !t.getCancelled())
-                        .collect(Collectors.toList());
-                    
-                    // Lấy danh sách userId từ tickets
-                    List<Long> userIds = tickets.stream()
-                        .map(EventTicket::getUserId)
-                        .distinct()
-                        .collect(Collectors.toList());
-                    
-                    logger.info("🎫 Sự kiện \"{}\" (ID: {}) có {} người đăng ký", 
-                        event.getTitle(), event.getEventId(), userIds.size());
-                    
-                    // Gửi thông báo cho từng user
+                    List<Long> userIds = findActiveRegisteredUserIds(event.getEventId());
                     for (Long userId : userIds) {
                         try {
                             notificationService.sendEventStartSoonNotification(
-                                userId,
-                                event.getEventId(),
-                                event.getTitle(),
-                                event.getStartTime()
+                                    userId,
+                                    event.getEventId(),
+                                    event.getTitle(),
+                                    event.getStartTime()
                             );
                             totalNotifications++;
                         } catch (Exception e) {
-                            logger.error("❌ Lỗi khi gửi thông báo cho user {} về event {}: {}", 
-                                userId, event.getEventId(), e.getMessage());
+                            logger.error("Failed to notify user {} about upcoming event {}: {}",
+                                    userId, event.getEventId(), e.getMessage());
                         }
                     }
                 } catch (Exception e) {
-                    logger.error("❌ Lỗi khi xử lý event {}: {}", event.getEventId(), e.getMessage());
+                    logger.error("Failed to process upcoming event {}: {}", event.getEventId(), e.getMessage());
                 }
             }
-            
-            logger.info("✅ Đã gửi {} thông báo về sự kiện sắp bắt đầu", totalNotifications);
+
+            logger.info("Sent {} notifications for upcoming events", totalNotifications);
         } catch (Exception e) {
-            logger.error("❌ Lỗi trong scheduled task notifyUsersAboutEventsStartingSoon: {}", e.getMessage(), e);
+            logger.error("Error in notifyUsersAboutEventsStartingSoon: {}", e.getMessage(), e);
         }
     }
 
-    /**
-     * Chạy mỗi 15 phút để kiểm tra và gửi thông báo cho các sự kiện vừa kết thúc
-     * Cron: 0 0/15 * * * ? = mỗi 15 phút
-     */
     @Scheduled(cron = "0 0/15 * * * ?")
     @Transactional
     public void notifyUsersAboutEventsEnded() {
         try {
-            logger.info("🔔 Bắt đầu kiểm tra sự kiện đã kết thúc...");
-            
+            logger.info("Checking for recently ended events...");
+
             LocalDateTime now = LocalDateTime.now();
-            LocalDateTime oneHourAgo = now.minusHours(1);
-            
-            // Tìm các sự kiện vừa kết thúc (trong vòng 1 giờ qua)
-            List<Event> eventsJustEnded = eventRepository.findEventsJustEnded(oneHourAgo, now);
-            
+            List<Event> eventsJustEnded = eventRepository.findEventsJustEnded(now.minusHours(1), now);
+
             if (eventsJustEnded.isEmpty()) {
-                logger.info("📭 Không có sự kiện nào vừa kết thúc");
+                logger.debug("No recently ended events");
                 return;
             }
-            
-            logger.info("📅 Tìm thấy {} sự kiện vừa kết thúc", eventsJustEnded.size());
-            
+
+            logger.info("Found {} recently ended events", eventsJustEnded.size());
             int totalNotifications = 0;
-            
+
             for (Event event : eventsJustEnded) {
                 try {
-                    // Lấy danh sách users đã đăng ký sự kiện này
-                    List<EventTicket> tickets = eventTicketRepository.findByEventId(event.getEventId())
-                        .stream()
-                        .filter(t -> !t.getCancelled())
-                        .collect(Collectors.toList());
-                    
-                    // Lấy danh sách userId từ tickets
-                    List<Long> userIds = tickets.stream()
-                        .map(EventTicket::getUserId)
-                        .distinct()
-                        .collect(Collectors.toList());
-                    
-                    logger.info("🎫 Sự kiện \"{}\" (ID: {}) đã kết thúc, có {} người đăng ký", 
-                        event.getTitle(), event.getEventId(), userIds.size());
-                    
-                    // Gửi thông báo cho từng user
+                    List<Long> userIds = findActiveRegisteredUserIds(event.getEventId());
                     for (Long userId : userIds) {
                         try {
                             notificationService.sendEventEndedNotification(
-                                userId,
-                                event.getEventId(),
-                                event.getTitle()
+                                    userId,
+                                    event.getEventId(),
+                                    event.getTitle()
                             );
                             totalNotifications++;
                         } catch (Exception e) {
-                            logger.error("❌ Lỗi khi gửi thông báo cho user {} về event {}: {}", 
-                                userId, event.getEventId(), e.getMessage());
+                            logger.error("Failed to notify user {} about ended event {}: {}",
+                                    userId, event.getEventId(), e.getMessage());
                         }
                     }
                 } catch (Exception e) {
-                    logger.error("❌ Lỗi khi xử lý event {}: {}", event.getEventId(), e.getMessage());
+                    logger.error("Failed to process ended event {}: {}", event.getEventId(), e.getMessage());
                 }
             }
-            
-            logger.info("✅ Đã gửi {} thông báo về sự kiện đã kết thúc", totalNotifications);
+
+            logger.info("Sent {} notifications for ended events", totalNotifications);
         } catch (Exception e) {
-            logger.error("❌ Lỗi trong scheduled task notifyUsersAboutEventsEnded: {}", e.getMessage(), e);
+            logger.error("Error in notifyUsersAboutEventsEnded: {}", e.getMessage(), e);
         }
+    }
+
+    private List<Long> findActiveRegisteredUserIds(Long eventId) {
+        return eventTicketRepository.findByEventId(eventId).stream()
+                .filter(t -> !Boolean.TRUE.equals(t.getCancelled()))
+                .map(EventTicket::getUserId)
+                .distinct()
+                .collect(Collectors.toList());
     }
 }
 

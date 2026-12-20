@@ -22,66 +22,41 @@ public class NotificationController {
     }
 
     @GetMapping("/user/{userId}")
-    public ResponseEntity<?> getNotificationsByUserId(@PathVariable Long userId) {
-        try {
-            Long resolvedId = SecurityUtils.resolveUserId(userId);
-            List<Notification> notifications = notificationService.getNotificationsByUserId(resolvedId);
-            return ResponseEntity.ok(notifications);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("success", false, "message", e.getMessage()));
-        }
+    public ResponseEntity<List<Notification>> getNotificationsByUserId(@PathVariable Long userId) {
+        Long resolvedId = SecurityUtils.resolveUserId(userId);
+        return ResponseEntity.ok(notificationService.getNotificationsByUserId(resolvedId));
     }
 
     @GetMapping("/user/{userId}/unread")
-    public ResponseEntity<?> getUnreadNotifications(@PathVariable Long userId) {
-        try {
-            Long resolvedId = SecurityUtils.resolveUserId(userId);
-            List<Notification> notifications = notificationService.getUnreadNotifications(resolvedId);
-            return ResponseEntity.ok(notifications);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("success", false, "message", e.getMessage()));
-        }
+    public ResponseEntity<List<Notification>> getUnreadNotifications(@PathVariable Long userId) {
+        Long resolvedId = SecurityUtils.resolveUserId(userId);
+        return ResponseEntity.ok(notificationService.getUnreadNotifications(resolvedId));
     }
 
     @GetMapping("/user/{userId}/count")
-    public ResponseEntity<?> countUnreadNotifications(@PathVariable Long userId) {
-        try {
-            Long resolvedId = SecurityUtils.resolveUserId(userId);
-            long count = notificationService.countUnreadNotifications(resolvedId);
-            return ResponseEntity.ok(Map.of("count", count));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("success", false, "message", e.getMessage()));
-        }
+    public ResponseEntity<Map<String, Long>> countUnreadNotifications(@PathVariable Long userId) {
+        Long resolvedId = SecurityUtils.resolveUserId(userId);
+        return ResponseEntity.ok(Map.of("count", notificationService.countUnreadNotifications(resolvedId)));
     }
 
     @PutMapping("/{notificationId}/read")
-    public ResponseEntity<?> markAsRead(
+    public ResponseEntity<Map<String, Object>> markAsRead(
             @PathVariable Long notificationId,
             @RequestParam Long userId
     ) {
-        try {
-            Long resolvedId = SecurityUtils.resolveUserId(userId);
-            notificationService.markAsRead(notificationId, resolvedId);
-            return ResponseEntity.ok(Map.of("success", true, "message", "Đã đánh dấu đã đọc"));
-        } catch (IllegalStateException e) {
-            return ResponseEntity.status(403).body(Map.of("success", false, "message", e.getMessage()));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("success", false, "message", e.getMessage()));
-        }
+        Long resolvedId = SecurityUtils.resolveUserId(userId);
+        notificationService.markAsRead(notificationId, resolvedId);
+        return ResponseEntity.ok(Map.of("success", true, "message", "Đã đánh dấu đã đọc"));
     }
 
     @PutMapping("/user/{userId}/read-all")
-    public ResponseEntity<?> markAllAsRead(@PathVariable Long userId) {
-        try {
-            Long resolvedId = SecurityUtils.resolveUserId(userId);
-            int updated = notificationService.markAllAsRead(resolvedId);
-            return ResponseEntity.ok(Map.of(
-                    "success", true,
-                    "updated", updated,
-                    "message", "Đã đánh dấu tất cả thông báo là đã đọc"
-            ));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("success", false, "message", e.getMessage()));
-        }
+    public ResponseEntity<Map<String, Object>> markAllAsRead(@PathVariable Long userId) {
+        Long resolvedId = SecurityUtils.resolveUserId(userId);
+        int updated = notificationService.markAllAsRead(resolvedId);
+        return ResponseEntity.ok(Map.of(
+                "success", true,
+                "updated", updated,
+                "message", "Đã đánh dấu tất cả thông báo là đã đọc"
+        ));
     }
 }

@@ -14,6 +14,6 @@ public class EventQrApplication {
 
     public static void main(String[] args) {
         SpringApplication.run(EventQrApplication.class, args);
-        logger.info("🚀 Server đang chạy tại http://localhost:8080");
+        logger.info("EventQR Backend server started on http://localhost:8080");
     }
 }

@@ -2,6 +2,9 @@ package com.eventqr.service;
 
 import com.eventqr.dto.EventRegisterRequest;
 import com.eventqr.dto.UserTicketResponse;
+import com.eventqr.exception.BusinessValidationException;
+import com.eventqr.exception.ForbiddenOperationException;
+import com.eventqr.exception.ResourceNotFoundException;
 import com.eventqr.model.CheckInHistory;
 import com.eventqr.model.Event;
 import com.eventqr.model.EventTicket;
@@ -51,33 +54,29 @@ public class EventRegistrationService {
             EventRepository eventRepo,
             NotificationService notificationService
     ) {
-        this(eventTicketRepo, eventRepo, notificationService, null, "EventQR_TicketSignatureSecret_ChangeInProduction_2026!");
+        this(eventTicketRepo, eventRepo, notificationService, null, null);
     }
 
     @Transactional
     public EventTicket register(EventRegisterRequest req) {
         if (req == null || req.getEventId() == null || req.getUserId() == null) {
-            throw new IllegalArgumentException("Thiếu thông tin sự kiện hoặc người dùng");
+            throw new BusinessValidationException("Thiếu thông tin sự kiện hoặc người dùng");
         }
 
         Optional<EventTicket> existingOpt = eventTicketRepo.findByEventIdAndUserId(req.getEventId(), req.getUserId());
-        if (existingOpt.isPresent()) {
-            if (!Boolean.TRUE.equals(existingOpt.get().getCancelled())) {
-                throw new IllegalStateException("Bạn đã đăng ký sự kiện này rồi!");
-            }
-        } else if (eventTicketRepo.existsByEventIdAndUserId(req.getEventId(), req.getUserId())) {
-            throw new IllegalStateException("Bạn đã đăng ký sự kiện này rồi!");
+        if (existingOpt.isPresent() && !Boolean.TRUE.equals(existingOpt.get().getCancelled())) {
+            throw new BusinessValidationException("Bạn đã đăng ký sự kiện này rồi!");
         }
 
         Event event = eventRepo.findById(req.getEventId())
-                .orElseThrow(() -> new IllegalArgumentException("Sự kiện không tồn tại"));
+                .orElseThrow(() -> new ResourceNotFoundException("Sự kiện không tồn tại"));
 
         validateEventOpenForRegistration(event);
 
         if (event.getMaxParticipants() != null && event.getMaxParticipants() > 0) {
             long activeCount = eventTicketRepo.countByEventIdAndCancelledFalse(event.getEventId());
             if (activeCount >= event.getMaxParticipants()) {
-                throw new IllegalStateException("Sự kiện đã đủ số lượng người tham dự tối đa (" + event.getMaxParticipants() + ")!");
+                throw new BusinessValidationException("Sự kiện đã đủ số lượng người tham dự tối đa (" + event.getMaxParticipants() + ")!");
             }
         }
 
@@ -114,14 +113,14 @@ public class EventRegistrationService {
     private void validateEventOpenForRegistration(Event event) {
         String status = event.getStatus() != null ? event.getStatus().trim().toUpperCase() : "";
         if ("CANCELLED".equals(status)) {
-            throw new IllegalStateException("Sự kiện này đã bị hủy, không thể đăng ký!");
+            throw new BusinessValidationException("Sự kiện này đã bị hủy, không thể đăng ký!");
         }
         if ("DRAFT".equals(status)) {
-            throw new IllegalStateException("Sự kiện chưa mở đăng ký!");
+            throw new BusinessValidationException("Sự kiện chưa mở đăng ký!");
         }
         if ("COMPLETED".equals(status)
                 || (event.getEndTime() != null && event.getEndTime().isBefore(LocalDateTime.now()))) {
-            throw new IllegalStateException("Sự kiện đã kết thúc, không thể đăng ký!");
+            throw new BusinessValidationException("Sự kiện đã kết thúc, không thể đăng ký!");
         }
     }
 
@@ -203,14 +202,14 @@ public class EventRegistrationService {
     @Transactional
     public void cancelTicket(Long userId, Long ticketId) {
         EventTicket ticket = eventTicketRepo.findById(ticketId)
-                .orElseThrow(() -> new IllegalArgumentException("Vé không tồn tại"));
+                .orElseThrow(() -> new ResourceNotFoundException("Vé không tồn tại"));
 
         if (!ticket.getUserId().equals(userId)) {
-            throw new IllegalStateException("Bạn không có quyền hủy vé này");
+            throw new ForbiddenOperationException("Bạn không có quyền hủy vé này");
         }
 
         if (checkinRepo != null && checkinRepo.existsByTicket_TicketId(ticketId)) {
-            throw new IllegalStateException("Vé đã được check-in, không thể hủy!");
+            throw new BusinessValidationException("Vé đã được check-in, không thể hủy!");
         }
 
         ticket.setCancelled(true);

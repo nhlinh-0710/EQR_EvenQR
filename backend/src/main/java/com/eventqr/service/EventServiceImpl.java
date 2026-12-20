@@ -1,6 +1,9 @@
 package com.eventqr.service;
 
 import com.eventqr.dto.EventRequest;
+import com.eventqr.exception.BusinessValidationException;
+import com.eventqr.exception.ForbiddenOperationException;
+import com.eventqr.exception.ResourceNotFoundException;
 import com.eventqr.model.Event;
 import com.eventqr.repository.EventRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,7 +30,7 @@ public class EventServiceImpl implements EventService {
     @Transactional(readOnly = true)
     public Event getEventById(Long eventId) {
         return eventRepository.findById(eventId)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy sự kiện có ID: " + eventId));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sự kiện có ID: " + eventId));
     }
 
     @Override
@@ -35,11 +38,11 @@ public class EventServiceImpl implements EventService {
     public Event createEvent(EventRequest request) throws Exception {
         Long organizerId = request.getOrganizerId();
         if (organizerId == null) {
-            throw new IllegalArgumentException("Thiếu thông tin organizerId. Không thể tạo sự kiện mà không biết người tạo.");
+            throw new BusinessValidationException("Thiếu thông tin organizerId. Không thể tạo sự kiện mà không biết người tạo.");
         }
 
         if (request.getMaxParticipants() != null && request.getMaxParticipants() < 1) {
-            throw new IllegalArgumentException("Số lượng người tham dự tối đa phải lớn hơn 0");
+            throw new BusinessValidationException("Số lượng người tham dự tối đa phải lớn hơn 0");
         }
 
         String uploadedImagePath = handleFileUpload(request.getEventImage());
@@ -52,7 +55,7 @@ public class EventServiceImpl implements EventService {
             endTime = startTime.plusHours(durationHours);
         }
         if (startTime != null && endTime != null && endTime.isBefore(startTime)) {
-            throw new IllegalArgumentException("Thời gian kết thúc không được trước thời gian bắt đầu");
+            throw new BusinessValidationException("Thời gian kết thúc không được trước thời gian bắt đầu");
         }
 
         Event newEvent = new Event();
@@ -96,10 +99,10 @@ public class EventServiceImpl implements EventService {
     @Transactional
     public Event updateEvent(Long eventId, EventRequest request, Long organizerId) throws Exception {
         Event existingEvent = eventRepository.findById(eventId)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy sự kiện có ID: " + eventId));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sự kiện có ID: " + eventId));
 
         if (!existingEvent.getOrganizerId().equals(organizerId)) {
-            throw new IllegalStateException("Bạn không có quyền chỉnh sửa sự kiện này");
+            throw new ForbiddenOperationException("Bạn không có quyền chỉnh sửa sự kiện này");
         }
 
         if (request.getEventImage() != null && !request.getEventImage().isEmpty()) {
@@ -126,7 +129,7 @@ public class EventServiceImpl implements EventService {
         }
         if (request.getMaxParticipants() != null) {
             if (request.getMaxParticipants() < 1) {
-                throw new IllegalArgumentException("Số lượng người tham dự tối đa phải lớn hơn 0");
+                throw new BusinessValidationException("Số lượng người tham dự tối đa phải lớn hơn 0");
             }
             existingEvent.setMaxParticipants(request.getMaxParticipants());
         }
@@ -146,7 +149,7 @@ public class EventServiceImpl implements EventService {
         if (existingEvent.getStartTime() != null
                 && existingEvent.getEndTime() != null
                 && existingEvent.getEndTime().isBefore(existingEvent.getStartTime())) {
-            throw new IllegalArgumentException("Thời gian kết thúc không được trước thời gian bắt đầu");
+            throw new BusinessValidationException("Thời gian kết thúc không được trước thời gian bắt đầu");
         }
 
         existingEvent.setUpdatedAt(LocalDateTime.now());
@@ -157,10 +160,10 @@ public class EventServiceImpl implements EventService {
     @Transactional
     public void deleteEvent(Long eventId, Long organizerId) throws Exception {
         Event event = eventRepository.findById(eventId)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy sự kiện có ID: " + eventId));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sự kiện có ID: " + eventId));
 
         if (!event.getOrganizerId().equals(organizerId)) {
-            throw new IllegalStateException("Bạn không có quyền xóa sự kiện này");
+            throw new ForbiddenOperationException("Bạn không có quyền xóa sự kiện này");
         }
 
         String imageUrl = event.getImageUrl();
