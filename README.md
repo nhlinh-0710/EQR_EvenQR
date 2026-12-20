@@ -13,9 +13,10 @@
 - **Tối Ưu Hóa Truy Vấn Database**: Truy vấn gộp theo lô (`IN (...)` batch loading) loại bỏ triệt để lỗi N+1 Query ở các luồng Thống kê, Dashboard, Lịch sử Check-in, Danh sách Người tham dự và Feedback.
 - **Lưu Trữ Ảnh & Xuất Báo Cáo Chuẩn Hóa**: Lưu đường dẫn ảnh tương đối đa nền tảng (`/images/events/...`), xuất danh sách người tham dự ra CSV và xuất báo cáo đánh giá ra PDF hỗ trợ font tiếng Việt Unicode (`IDENTITY_H`).
 
-### Frontend Modular & Design System
+### Frontend Modular & Design System (`ui-ux-pro-max`)
+- **Design System Chuẩn Hóa (`design-system/eventqr/MASTER.md` + `frontend/css/design-system.css`)**: Hệ thống token tập trung (`--eqr-*`, palette Cobalt/Slate tương phản chuẩn WCAG 2.2 AA, typography `Plus Jakarta Sans` + `Fira Code` với `tabular-nums`, focus ring bàn phím rõ ràng, hỗ trợ `prefers-reduced-motion`).
+- **App Shell Dùng Chung (`frontend/css/layout.css` + `frontend/js/core/ui-shell.js`)**: Tách biệt hoàn toàn lớp layout dùng chung cho cả Ban tổ chức (`pages/admin/*`) và Người tham dự (`pages/user/*`), loại bỏ CSS dư thừa và xung đột token.
 - **Core Client Tập Trung (`js/core/api.js`)**: Tự động đính kèm `Authorization: Bearer <token>`, xử lý lỗi HTTP/401 thống nhất, chuẩn hóa URL ảnh và chống XSS (`escapeHtml`).
-- **Tách Biệt Rõ Ràng Theo Vai Trò**: Các trang của Ban tổ chức (`pages/admin/*`) và Người tham dự (`pages/user/*`) chỉ nạp đúng module CSS/JS cần thiết cùng hệ thống giao diện `css/design-system.css`.
 
 ---
 
@@ -49,8 +50,15 @@ EventQR/
 │       └── user/                         # Giao diện dành cho Người tham dự
 │
 ├── database/
-│   └── even_qr.sql                       # MySQL 8.0 Schema (UTF-8 Unicode, Indexes & Constraints)
-└── tests/                                # Playwright API & UI E2E Test Specs
+│   ├── even_qr.sql                       # MySQL 8.0 Schema (UTF-8 Unicode, Indexes & Constraints)
+│   └── seed.sql                          # Dữ liệu mẫu idempotent cho môi trường dev/demo
+├── design-system/
+│   └── eventqr/MASTER.md                 # Nguồn chuẩn Design System (ui-ux-pro-max)
+├── docker-compose.yml                    # Khởi chạy nhanh MySQL 8.0 kèm tự động nạp schema
+└── tests/
+    ├── verification/                     # Bộ test tự động không phụ thuộc ngoài (Node.js)
+    ├── api/                              # Playwright API Test Specs
+    └── ui/                               # Playwright UI E2E Test Specs
 ```
 
 ---
@@ -64,8 +72,14 @@ EventQR/
 - **Node.js** 18+ (tùy chọn, dùng cho dev server và E2E tests)
 
 ### 2. Khởi Tạo Cơ Sở Dữ Liệu
+Khởi chạy nhanh bằng Docker Compose (tự động nạp `database/even_qr.sql`):
+```bash
+docker compose up -d
+```
+Hoặc nạp thủ công vào MySQL local (kèm dữ liệu mẫu tùy chọn):
 ```bash
 mysql -u root -p < database/even_qr.sql
+mysql -u root -p < database/seed.sql
 ```
 
 ### 3. Chạy Toàn Bộ Dự Án Chỉ Với 1 Lệnh
@@ -116,7 +130,12 @@ Nếu muốn chạy riêng từng phần:
 
 ## Kiểm Thử & Chất Lượng Mã Nguồn
 
-Chạy toàn bộ bộ kiểm thử đơn vị (JUnit 5 + Mockito) và xuất báo cáo độ phủ mã nguồn **JaCoCo**:
+1. Chạy bộ kiểm chứng tự động kiến trúc, bảo mật, Design System, HTML/JS & Database schema (không cần cài thêm package):
+```bash
+npm run verify
+```
+
+2. Chạy toàn bộ bộ kiểm thử đơn vị Backend (JUnit 5 + Mockito) và xuất báo cáo độ phủ mã nguồn **JaCoCo**:
 ```bash
 mvn -f backend/pom.xml clean verify
 ```

@@ -6,9 +6,10 @@
     "dev": "node scripts/start-all.mjs --kill-ports",
     "start": "node scripts/start-all.mjs",
     "start:frontend": "node scripts/start-all.mjs --frontend-only",
-    "start:backend": "mvn -f backend/pom.xml spring-boot:run",
-    "build:backend": "mvn -f backend/pom.xml clean package -DskipTests",
-    "test:backend": "mvn -f backend/pom.xml clean verify",
+    "start:backend": "backend\\mvnw.cmd -f backend/pom.xml spring-boot:run",
+    "build:backend": "backend\\mvnw.cmd -f backend/pom.xml clean package -DskipTests",
+    "test:backend": "backend\\mvnw.cmd -f backend/pom.xml clean verify",
+    "verify": "node --test tests/verification/*.test.mjs",
     "test": "playwright test",
     "test:api": "playwright test --project=api",
     "test:ui": "playwright test --project=ui"

@@ -15,9 +15,11 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const ROOT_DIR = path.resolve(path.dirname(__filename), '..');
 const FRONTEND_DIR = path.join(ROOT_DIR, 'frontend');
-const BACKEND_POM = path.join(ROOT_DIR, 'backend', 'pom.xml');
-const APP_PROPS = path.join(ROOT_DIR, 'backend', 'src', 'main', 'resources', 'application.properties');
-const APP_PROPS_EXAMPLE = path.join(ROOT_DIR, 'backend', 'src', 'main', 'resources', 'application.properties.example');
+const BACKEND_DIR = path.join(ROOT_DIR, 'backend');
+const BACKEND_POM = path.join(BACKEND_DIR, 'pom.xml');
+const MVNW_CMD = path.join(BACKEND_DIR, process.platform === 'win32' ? 'mvnw.cmd' : 'mvnw');
+const APP_PROPS = path.join(BACKEND_DIR, 'src', 'main', 'resources', 'application.properties');
+const APP_PROPS_EXAMPLE = path.join(BACKEND_DIR, 'src', 'main', 'resources', 'application.properties.example');
 
 const args = new Set(process.argv.slice(2));
 const FRONTEND_PORT = Number(process.env.FRONTEND_PORT || 5500);
@@ -187,18 +189,54 @@ function startFrontendServer() {
     });
 }
 
+function resolveMavenCommand() {
+    const isWin = process.platform === 'win32';
+    try {
+        execSync(isWin ? 'where mvn' : 'command -v mvn', { stdio: 'ignore' });
+        return { bin: 'mvn', label: 'mvn (system)' };
+    } catch (_) {
+        if (fs.existsSync(MVNW_CMD)) {
+            return { bin: MVNW_CMD, label: 'backend/mvnw (Maven Wrapper)' };
+        }
+        return null;
+    }
+}
+
+function checkTcpOpen(host, port, timeoutMs = 1500) {
+    return new Promise((resolve) => {
+        const socket = new net.Socket();
+        const done = (ok) => {
+            socket.destroy();
+            resolve(ok);
+        };
+        socket.setTimeout(timeoutMs);
+        socket.once('connect', () => done(true));
+        socket.once('timeout', () => done(false));
+        socket.once('error', () => done(false));
+        socket.connect(port, host);
+    });
+}
+
 function startBackendProcess() {
     const isWin = process.platform === 'win32';
-    const cmd = isWin ? 'cmd.exe' : 'mvn';
+    const maven = resolveMavenCommand();
+    if (!maven) {
+        log('ERROR', COLORS.red, 'Không tìm thấy Maven (mvn) và thiếu backend/mvnw. Hãy cài Apache Maven 3.8+.');
+        process.exit(1);
+    }
+
+    const cmd = isWin ? 'cmd.exe' : maven.bin;
+    const mavenCall = maven.bin === 'mvn' ? 'mvn' : `"${maven.bin}"`;
     const cmdArgs = isWin
-        ? ['/d', '/s', '/c', `mvn -f "${BACKEND_POM}" spring-boot:run`]
+        ? ['/d', '/s', '/c', `"${mavenCall} -f "${BACKEND_POM}" spring-boot:run"`]
         : ['-f', BACKEND_POM, 'spring-boot:run'];
 
-    log('BACKEND', COLORS.magenta, 'Đang khởi động Spring Boot API Server...');
+    log('BACKEND', COLORS.magenta, `Đang khởi động Spring Boot API Server bằng ${maven.label}...`);
     const child = spawn(cmd, cmdArgs, {
         cwd: ROOT_DIR,
         stdio: ['ignore', 'pipe', 'pipe'],
-        env: { ...process.env }
+        env: { ...process.env },
+        windowsVerbatimArguments: isWin
     });
 
     const pipeLines = (stream, isErr = false) => {
@@ -308,6 +346,22 @@ async function main() {
     if (FRONTEND_ONLY) {
         openBrowser(`http://localhost:${FRONTEND_PORT}`);
         return;
+    }
+
+    let dbPort = 3307;
+    try {
+        const propsText = fs.readFileSync(APP_PROPS, 'utf8');
+        const match = propsText.match(/^spring\.datasource\.url=.*:(\d+)\//m);
+        if (match) dbPort = Number(match[1]);
+    } catch (_) {}
+
+    const mysqlReachable = await checkTcpOpen('127.0.0.1', dbPort);
+    if (!mysqlReachable) {
+        log(
+            'WARN',
+            COLORS.yellow,
+            `Chưa phát hiện MySQL trên cổng ${dbPort}. Hãy khởi chạy container riêng của EventQR bằng lệnh: docker compose up -d`
+        );
     }
 
     backendProcess = startBackendProcess();
